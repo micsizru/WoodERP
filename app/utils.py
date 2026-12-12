@@ -2,96 +2,123 @@ import calendar
 from datetime import datetime, date, timedelta
 from dateutil.relativedelta import relativedelta
 import pytz
-import os
+from app.exceptions import ValidationError
 
-#Burada tarih aralığı hesaplama fonksiyonu
 
-#İstanbul saatini alma fonksiyonu
+def get_istanbul_time():
+    return datetime.now(pytz.timezone("Europe/Istanbul"))
 
-#Ve ne alaka anlamadım ama cari/fabrika kartı oluştururken
-#bunlara unique id vermeyi sağlayan kod var
+
+def istanbul_today():
+    return get_istanbul_time().date()
+
+
+def sanitize_excel_cell(value):
+    """Excel formül enjeksiyonunu (=, +, -, @, tab, cr) önler."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
 
 
 def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
-    bugun = date.today()
+    bugun = istanbul_today()
+
+    if not filtre or filtre in ("tumu", "god_mode"):
+        return None, None
 
     if filtre == "bugun":
         return bugun, bugun
 
-    elif filtre == "son_3_gun":
+    if filtre == "son_3_gun":
         return bugun - timedelta(days=2), bugun
 
-    elif filtre == "son_hafta":
+    if filtre == "son_hafta":
         return bugun - timedelta(days=6), bugun
 
-    elif filtre == "bu_hafta":
+    if filtre == "bu_hafta":
         pazartesi = bugun - timedelta(days=bugun.weekday())
         return pazartesi, bugun
 
-    elif filtre == "onceki_hafta":
+    if filtre == "onceki_hafta":
         bu_pazartesi = bugun - timedelta(days=bugun.weekday())
         onceki_pazartesi = bu_pazartesi - timedelta(days=7)
         onceki_pazar = bu_pazartesi - timedelta(days=1)
         return onceki_pazartesi, onceki_pazar
 
-    elif filtre == "son_ay":
+    if filtre == "son_ay":
         bir_ay_once = bugun - relativedelta(months=1)
         return bir_ay_once, bugun
 
-    elif filtre and filtre.startswith("yil_"):
-        yil = int(filtre.split("_")[1])
-        return date(yil, 1, 1), date(yil, 12, 31)
+    if filtre.startswith("yil_"):
+        try:
+            yil = int(filtre.split("_")[1])
+            return date(yil, 1, 1), date(yil, 12, 31)
+        except (IndexError, ValueError):
+            raise ValidationError("Geçersiz yıl filtresi.")
 
-    elif filtre and filtre.startswith("ay_"):
-        parcalar = filtre.split("_")
-        yil, ay = int(parcalar[1]), int(parcalar[2])
-        son_gun = calendar.monthrange(yil, ay)[1]
-        return date(yil, ay, 1), date(yil, ay, son_gun)
+    if filtre.startswith("ay_"):
+        try:
+            parcalar = filtre.split("_")
+            yil, ay = int(parcalar[1]), int(parcalar[2])
+            son_gun = calendar.monthrange(yil, ay)[1]
+            return date(yil, ay, 1), date(yil, ay, son_gun)
+        except (IndexError, ValueError, calendar.IllegalMonthError):
+            raise ValidationError("Geçersiz ay filtresi.")
 
-    elif filtre and filtre.startswith("hafta_"):
-        parcalar = filtre.split("_")
-        yil, ay, hafta_no = int(parcalar[1]), int(parcalar[2]), int(parcalar[3])
+    if filtre.startswith("hafta_"):
+        try:
+            parcalar = filtre.split("_")
+            yil, ay, hafta_no = int(parcalar[1]), int(parcalar[2]), int(parcalar[3])
+            if hafta_no < 1:
+                raise ValueError("Hafta numarası 1 veya büyük olmalıdır.")
+            son_gun = calendar.monthrange(yil, ay)[1]
+        except (IndexError, ValueError, calendar.IllegalMonthError):
+            raise ValidationError("Geçersiz hafta filtresi.")
+
         ayin_ilk_gunu = date(yil, ay, 1)
-        ilk_pazartesi_offset = (7 - ayin_ilk_gunu.weekday()) % 7
-        if ayin_ilk_gunu.weekday() == 0:
-            ilk_pazartesi = ayin_ilk_gunu
-        else:
-            ilk_pazartesi = ayin_ilk_gunu + timedelta(days=ilk_pazartesi_offset)
-        hafta_baslangic = ilk_pazartesi + timedelta(weeks=hafta_no - 1)
-        hafta_bitis = hafta_baslangic + timedelta(days=6)
-        son_gun = calendar.monthrange(yil, ay)[1]
         ayin_sonu = date(yil, ay, son_gun)
-        hafta_bitis = min(hafta_bitis, ayin_sonu)
+        # 1. hafta: ayin 1'inden ilk Pazar'a kadar (Pazartesi baslamiyorsa bile ilk gunler dusmez)
+        ilk_pazar = ayin_ilk_gunu + timedelta(days=(6 - ayin_ilk_gunu.weekday()))
+        if hafta_no == 1:
+            return ayin_ilk_gunu, min(ilk_pazar, ayin_sonu)
+
+        hafta_baslangic = ilk_pazar + timedelta(days=1) + timedelta(weeks=hafta_no - 2)
+        if hafta_baslangic > ayin_sonu:
+            raise ValidationError("Seçilen ay içinde bu hafta numarası bulunmuyor.")
+        hafta_bitis = min(hafta_baslangic + timedelta(days=6), ayin_sonu)
         return hafta_baslangic, hafta_bitis
 
-    elif filtre == "ozel" and baslangic_str and bitis_str:
-        baslangic = datetime.strptime(baslangic_str, "%Y-%m-%d").date()
-        bitis = datetime.strptime(bitis_str, "%Y-%m-%d").date()
+    if filtre == "ozel":
+        if not baslangic_str or not bitis_str:
+            raise ValidationError("Özel tarih aralığı için başlangıç ve bitiş tarihleri zorunludur.")
+        try:
+            baslangic = datetime.strptime(baslangic_str, "%Y-%m-%d").date()
+            bitis = datetime.strptime(bitis_str, "%Y-%m-%d").date()
+        except ValueError:
+            raise ValidationError("Tarih formatı YYYY-AA-GG olmalıdır.")
+        if baslangic > bitis:
+            raise ValidationError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
         return baslangic, bitis
 
-    return None, None
+    raise ValidationError(f"Tanımsız rapor filtresi: {filtre}")
 
-def get_istanbul_time():
-    return datetime.now(pytz.timezone('Europe/Istanbul'))
-
-def istanbul_simdi():
-    return get_istanbul_time()
 
 def yeni_firma_kodu_uret(tur, Cari, Fabrika):
-    if tur == 'cari':
-        son_kayit = Cari.query.order_by(Cari.firma_kodu.desc()).first()
-        prefix = 'C-'
+    if tur == "cari":
+        mevcutlar = Cari.query.with_entities(Cari.firma_kodu).all()
+        prefix = "C-"
     else:
-        son_kayit = Fabrika.query.order_by(Fabrika.firma_kodu.desc()).first()
-        prefix = 'F-'
-        
-    if son_kayit and son_kayit.firma_kodu.startswith(prefix):
-        try:
-            num = int(son_kayit.firma_kodu.split('-')[1])
-            yeni_num = num + 1
-        except ValueError:
-            yeni_num = 1
-    else:
-        yeni_num = 1
-        
-    return f"{prefix}{yeni_num:03d}"
+        mevcutlar = Fabrika.query.with_entities(Fabrika.firma_kodu).all()
+        prefix = "F-"
+
+    max_num = 0
+    for (kod,) in mevcutlar:
+        if kod and kod.startswith(prefix):
+            try:
+                num = int(kod.split("-")[1])
+                if num > max_num:
+                    max_num = num
+            except (IndexError, ValueError):
+                continue
+
+    return f"{prefix}{max_num + 1:03d}"

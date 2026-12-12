@@ -6,8 +6,9 @@
     #rapor-pdf-container .header h3 { margin: 0; font-size: 13px; font-weight: normal; }
     #rapor-pdf-container .filter-info { margin-bottom: 15px; font-weight: bold; font-size: 9px; color: #555; }
     #rapor-pdf-container .items-table { width: 100%; border-collapse: collapse; }
+    #rapor-pdf-container .items-table thead { display: table-header-group; }
     #rapor-pdf-container .items-table th { background-color: #1B5E20; color: white; padding: 6px; text-align: center; border: 1px solid #1B5E20; font-size: 9px; }
-    #rapor-pdf-container .items-table td { padding: 5px; border: 1px solid #ddd; text-align: center; font-size: 9px; }
+    #rapor-pdf-container .items-table td { padding: 5px; border: 1px solid #ddd; text-align: center; font-size: 9px; overflow-wrap: anywhere; }
     #rapor-pdf-container .items-table tr { break-inside: avoid; page-break-inside: avoid; }
     #rapor-pdf-container .zebra-row { background-color: #F5F5F0; }
     #rapor-pdf-container .footer { margin-top: 20px; text-align: right; font-style: italic; font-size: 9px; color: #666; }
@@ -49,9 +50,9 @@
                 <td>{{ res.plaka_no }}</td>
                 <td>{{ res.agac_cinsi }}</td>
                 <td>{{ res.cap }}</td>
-                <td>{{ res.miktar }}</td>
+                <td>{{ "%.2f"|format(res.miktar) }}</td>
                 <td>{{ res.birim }}</td>
-                <td>{{ res.birim_fiyat }}</td>
+                <td>{{ "%.2f"|format(res.birim_fiyat) }}</td>
                 <td style="font-weight: bold;">{{ "%.2f"|format(res.toplam_tutar) }}</td>
             </tr>
             {% endfor %}
@@ -65,6 +66,6 @@
     </table>
 
     <div class="footer">
-        Oluşturma Tarihi: {{ datetime.now().strftime('%d.%m.%Y %H:%M') }}
+        Oluşturma Tarihi: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
     </div>
 </div>

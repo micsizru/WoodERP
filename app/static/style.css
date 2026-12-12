@@ -6,22 +6,51 @@
     --ma-primary: #1b5e20;
     --ma-primary-light: #2e7d32;
     --ma-primary-dark: #0d3b13;
+    --ma-light: #e8f5e9;
+    --ma-dark: #0d3b13;
+    --ma-secondary: #546e7a;
     --ma-accent: #795548;
     --ma-accent-light: #a1887f;
     --ma-bg: #f5f5f0;
     --ma-card-bg: #ffffff;
     --ma-text: #263238;
-    --ma-text-muted: #607d8b;
+    --ma-text-muted: #4f6975;
     --ma-border: #e0e0e0;
-    --ma-success: #2e7d32;
+    --ma-success: #1b5e20;
     --ma-danger: #c62828;
-    --ma-warning: #f57f17;
-    --ma-gradient: linear-gradient(135deg, var(--ma-primary) 0%, var(--ma-primary-light) 100%);
+    --ma-warning: #e65100;
     --ma-gradient: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%);
     --ma-shadow-sm: 0 2px 8px rgba(0,0,0,0.05);
     --ma-shadow-md: 0 4px 20px rgba(0,0,0,0.08);
     --ma-shadow-lg: 0 10px 30px rgba(27, 94, 32, 0.15);
-    --ma-transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --ma-transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.bg-ma-primary { background-color: var(--ma-primary) !important; }
+.bg-ma-accent { background-color: var(--ma-accent) !important; }
+.text-ma-primary { color: var(--ma-primary) !important; }
+.text-ma-dark { color: var(--ma-dark) !important; }
+
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 2000;
+    background: var(--ma-primary-dark);
+    color: #fff;
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.skip-link:focus {
+    left: 12px;
+    outline: 3px solid #ffd54f;
+}
+
+:focus-visible {
+    outline: 3px solid #2e7d32;
+    outline-offset: 2px;
 }
 
 * {
@@ -40,6 +69,13 @@ body {
     font-weight: 700;
     font-size: 1.15rem;
     letter-spacing: 0.5px;
+    padding: 0.35rem 0.65rem;
+    border-radius: 8px;
+    transition: var(--ma-transition);
+}
+.navbar-brand-custom:hover {
+    background: rgba(255, 255, 255, 0.14);
+    transform: translateY(-1px);
 }
 
 .navbar-brand-custom .brand-icon {
@@ -81,6 +117,7 @@ body {
     border-bottom: 3px solid var(--ma-primary);
 }
 
+.page-header h1,
 .page-header h2 {
     font-weight: 700;
     color: var(--ma-primary-dark);
@@ -836,13 +873,13 @@ body {
     #stokTabs {
         display: grid !important;
         grid-template-columns: repeat(3, 1fr) !important;
-        background-color: #0d6efd !important; 
+        background-color: var(--ma-primary) !important;
         border-radius: 14px !important;
         padding: 5px !important;
         border: none !important;
         margin-bottom: 1.5rem !important;
         gap: 5px !important;
-        box-shadow: 0 10px 20px -5px rgba(13, 110, 253, 0.35) !important;
+        box-shadow: 0 10px 20px -5px rgba(27, 94, 32, 0.35) !important;
     }
 
     #stokTabs .nav-item {
@@ -853,7 +890,7 @@ body {
     #stokTabs .nav-link {
         border: none !important;
         background: transparent !important;
-        color: rgba(255, 255, 255, 0.7) !important;
+        color: rgba(255, 255, 255, 0.88) !important;
         padding: 12px 2px !important;
         border-radius: 10px !important;
         display: flex !important;
@@ -877,7 +914,7 @@ body {
         position: absolute !important;
         top: -6px !important;
         right: -12px !important;
-        border: 2px solid #0d6efd !important;
+        border: 2px solid var(--ma-primary) !important;
         box-shadow: 0 4px 8px rgba(0,0,0,0.1) !important;
     }
 
@@ -940,4 +977,86 @@ body {
 
 #confirmModal .btn-light:hover {
     background: #e9ecef;
+}
+
+/* ─── Touch Target & Contrast Polish ─── */
+.kalem-satiri .btn-sil-kalem {
+    min-height: 32px;
+    min-width: 56px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-ma-success-subtle {
+    background-color: #eaf7ed !important;
+    color: #145a32 !important;
+    border-color: #b7e4c7 !important;
+}
+
+.btn-ma-info-subtle {
+    background-color: #e7f3ff !important;
+    color: #084298 !important;
+    border-color: #b6d4fe !important;
+}
+
+/* ─── Raporlar Step Flow & Tabs ─── */
+.report-step-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--ma-primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.report-quick-btn {
+    border: 1.5px solid var(--ma-border);
+    background: #fff;
+    color: var(--ma-text);
+    border-radius: 12px;
+    padding: 0.75rem 0.9rem;
+    font-weight: 600;
+    transition: var(--ma-transition);
+    min-height: 48px;
+}
+
+.report-quick-btn:hover,
+.report-quick-btn:focus-visible {
+    border-color: var(--ma-primary);
+    background: var(--ma-light);
+    color: var(--ma-primary-dark);
+    transform: translateY(-2px);
+}
+
+.report-mode-tabs .nav-link {
+    color: var(--ma-text);
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 0.65rem 1rem;
+    transition: var(--ma-transition);
+}
+
+.report-mode-tabs .nav-link:hover {
+    background: var(--ma-light);
+    color: var(--ma-primary-dark);
+}
+
+.report-mode-tabs .nav-link.active {
+    background: var(--ma-primary);
+    color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

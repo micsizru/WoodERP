@@ -1,208 +1,274 @@
-from datetime import date, datetime
+from collections import Counter
+from datetime import datetime
+import math
+from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
-from app.models import Fis, FisDetayi, Cari, StokBildirim, MevcutStok
+from app.models import Cari, Fabrika, Fis, FisDetayi, MevcutStok, StokBildirim
+from app.utils import istanbul_today
+
+
+def _parse_float(value, field_label: str, allow_zero: bool = False) -> float:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValidationError(f"{field_label} zorunludur.")
+    try:
+        raw = str(value).strip().replace(",", ".")
+        num = float(raw)
+    except (TypeError, ValueError):
+        raise ValidationError(f"{field_label} geçerli bir sayı olmalıdır.")
+    if not math.isfinite(num):
+        raise ValidationError(f"{field_label} geçerli sonlu bir sayı olmalıdır.")
+    if allow_zero and num < 0:
+        raise ValidationError(f"{field_label} negatif olamaz.")
+    if not allow_zero and num <= 0:
+        raise ValidationError(f"{field_label} sıfırdan büyük olmalıdır.")
+    return num
+
+
+def _require_non_empty_str(value, field_label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(f"{field_label} zorunludur.")
+    return value.strip()
+
 
 class FisService:
-    """
-    Fiş (Receipt) yönetim süreçlerini (oluşturma, güncelleme, silme) ve buna bağlı 
-    stok hareketlerini yöneten merkezi servis sınıfı.
-    """
+    """Fiş yönetim süreçlerini (oluşturma, güncelleme, arşivleme, silme) ve stok hareketlerini yönetir."""
 
     @staticmethod
-    def create_fis(veri):
-        """
-        Yeni bir fiş ve buna bağlı kalemleri oluşturur. 
-        Her kalem için otomatik stok düşüm bildirimi tetikler.
-        """
-        # 1. Ana Fiş Bilgisinin Hazırlanması
-        tarih_str = veri.get("tarih", date.today().isoformat())
-        tarih = datetime.strptime(tarih_str, "%Y-%m-%d").date()
+    def _validate_and_parse_fis_payload(veri) -> dict:
+        if not isinstance(veri, dict):
+            raise ValidationError("Geçersiz JSON gövdesi.")
+
+        tarih_str = veri.get("tarih")
+        if tarih_str is None or (isinstance(tarih_str, str) and not tarih_str.strip()):
+            tarih = istanbul_today()
+        else:
+            try:
+                tarih = datetime.strptime(str(tarih_str).strip(), "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError("Tarih formatı YYYY-AA-GG olmalıdır.")
+
+        sevk_eden_cari = _require_non_empty_str(veri.get("sevk_eden_cari"), "Sevk eden cari")
+        sevk_yeri_fabrika = _require_non_empty_str(
+            veri.get("sevk_yeri_fabrika"), "Sevk yeri fabrika"
+        )
+        sevk_yeri_fis_no = _require_non_empty_str(
+            veri.get("sevk_yeri_fis_no"), "Sevkiyat fiş no"
+        )
+        plaka_no = _require_non_empty_str(veri.get("plaka_no"), "Plaka no")
+
+        cari_kodu = (veri.get("cari_kodu") or "").strip() or None
+        if cari_kodu and not db.session.get(Cari, cari_kodu):
+            raise ValidationError("Seçilen cari kartı bulunamadı.")
+
+        fabrika_kodu = (veri.get("fabrika_kodu") or "").strip() or None
+        if fabrika_kodu and not db.session.get(Fabrika, fabrika_kodu):
+            raise ValidationError("Seçilen fabrika kartı bulunamadı.")
+
+        kalemler_raw = veri.get("kalemler")
+        if not isinstance(kalemler_raw, list) or not kalemler_raw:
+            raise ValidationError("En az bir kalem satırı eklemelisiniz.")
+
+        parsed_kalemler = []
+        for idx, k in enumerate(kalemler_raw, start=1):
+            if not isinstance(k, dict):
+                raise ValidationError(f"{idx}. kalem satırı geçersiz.")
+            agac_cinsi = _require_non_empty_str(k.get("agac_cinsi"), f"{idx}. satır ağaç cinsi")
+            birim = _require_non_empty_str(k.get("birim"), f"{idx}. satır birim")
+            cap_val = k.get("cap")
+            cap = str(cap_val).strip() if cap_val and str(cap_val).strip() else "-"
+            miktar = _parse_float(k.get("miktar"), f"{idx}. satır miktar", allow_zero=False)
+            birim_fiyat = _parse_float(
+                k.get("birim_fiyat"), f"{idx}. satır birim fiyat", allow_zero=True
+            )
+            stok_disi = bool(k.get("stok_disi_birak", False))
+
+            parsed_kalemler.append(
+                {
+                    "agac_cinsi": agac_cinsi,
+                    "cap": cap,
+                    "miktar": miktar,
+                    "birim": birim,
+                    "birim_fiyat": birim_fiyat,
+                    "toplam_tutar": round(miktar * birim_fiyat, 2),
+                    "stok_disi": stok_disi,
+                }
+            )
+
+        return {
+            "tarih": tarih,
+            "sevk_eden_cari": sevk_eden_cari,
+            "cari_kodu": cari_kodu,
+            "sevk_yeri_fabrika": sevk_yeri_fabrika,
+            "fabrika_kodu": fabrika_kodu,
+            "sevk_yeri_fis_no": sevk_yeri_fis_no,
+            "plaka_no": plaka_no,
+            "kalemler": parsed_kalemler,
+        }
+
+    @staticmethod
+    def _add_fis_items(fis_id: int, kalemler: list, cari_kodu: str | None, create_notifications: bool):
+        for k in kalemler:
+            db.session.add(
+                FisDetayi(
+                    fis_id=fis_id,
+                    agac_cinsi=k["agac_cinsi"],
+                    cap=k["cap"],
+                    miktar=k["miktar"],
+                    birim=k["birim"],
+                    birim_fiyat=k["birim_fiyat"],
+                    toplam_tutar=k["toplam_tutar"],
+                    stok_disi=k["stok_disi"],
+                )
+            )
+            if not k["stok_disi"] and create_notifications and cari_kodu:
+                db.session.add(
+                    StokBildirim(
+                        tip="dusum",
+                        cari_kodu=cari_kodu,
+                        kalem=k["agac_cinsi"],
+                        islem_miktari=k["miktar"],
+                        birim=k["birim"],
+                        durum="bekliyor",
+                        fis_id=fis_id,
+                    )
+                )
+
+    @staticmethod
+    def create_fis(veri) -> int:
+        parsed = FisService._validate_and_parse_fis_payload(veri)
 
         yeni_fis = Fis(
-            tarih=tarih,
-            sevk_eden_cari=veri["sevk_eden_cari"].strip(),
-            cari_kodu=veri.get("cari_kodu"),
-            sevk_yeri_fabrika=veri["sevk_yeri_fabrika"].strip(),
-            fabrika_kodu=veri.get("fabrika_kodu"),
-            sevk_yeri_fis_no=veri["sevk_yeri_fis_no"].strip(),
-            plaka_no=veri["plaka_no"].strip(),
+            tarih=parsed["tarih"],
+            sevk_eden_cari=parsed["sevk_eden_cari"],
+            cari_kodu=parsed["cari_kodu"],
+            sevk_yeri_fabrika=parsed["sevk_yeri_fabrika"],
+            fabrika_kodu=parsed["fabrika_kodu"],
+            sevk_yeri_fis_no=parsed["sevk_yeri_fis_no"],
+            plaka_no=parsed["plaka_no"],
+            aktif_mi=True,
         )
         db.session.add(yeni_fis)
-        db.session.flush() # ID alabilmek için veritabanına ön gönderim yapıyoruz.
+        db.session.flush()
 
-        kalemler = veri.get("kalemler", [])
-        if not kalemler:
-            raise ValueError("En az bir kalem satırı eklemelisiniz.")
-
-        # N+1 Optimizasyonu: Cari bilgisini döngü dışına alarak veritabanı spam'ini engelliyoruz.
-        cari_obj = db.session.get(Cari, yeni_fis.cari_kodu) if yeni_fis.cari_kodu else None
-        
-        # 2. Kalemlerin (FisDetayi) ve Stok Bildirimlerinin İşlenmesi
-        for k in kalemler:
-            miktar = float(k["miktar"])
-            birim_fiyat = float(k["birim_fiyat"])
-            toplam_tutar = round(miktar * birim_fiyat, 2)
-            k_stok_disi = k.get("stok_disi_birak", False)
-
-            detay = FisDetayi(
-                fis_id=yeni_fis.id,
-                agac_cinsi=k["agac_cinsi"],
-                cap=k.get("cap", "-") or "-",
-                miktar=miktar,
-                birim=k["birim"],
-                birim_fiyat=birim_fiyat,
-                toplam_tutar=toplam_tutar,
-                stok_disi=k_stok_disi,
-            )
-            db.session.add(detay)
-
-            # Stok takibi istenmişse ve geçerli bir Cari kartı varsa bildirim oluştur.
-            if not k_stok_disi and cari_obj:
-                bildirim = StokBildirim(
-                    tip='dusum',
-                    cari_kodu=cari_obj.firma_kodu,
-                    kalem=k["agac_cinsi"],
-                    islem_miktari=miktar,
-                    birim=k["birim"],
-                    durum='bekliyor',
-                    fis_id=yeni_fis.id
-                )
-                db.session.add(bildirim)
-
-        db.session.commit() # Tüm işlemler başarılıysa tek seferde kalıcı hale getir.
+        FisService._add_fis_items(
+            yeni_fis.id,
+            parsed["kalemler"],
+            parsed["cari_kodu"],
+            create_notifications=True,
+        )
+        db.session.commit()
         return yeni_fis.id
 
     @staticmethod
-    def stok_degisikligi_var_mi(fis, yeni_kalemler, yeni_cari_kodu):
-        """
-        Fiş üzerindeki kalemlerin veya carinin stok etkileyen bir değişikliğe uğrayıp 
-        uğramadığını kontrol eden dedektör fonksiyon.
-        """
-        # Cari değişmişse stok otomatik olarak değişmiş sayılır (eski cariden iade, yeniye düşüm).
+    def stok_degisikligi_var_mi(fis: Fis, yeni_kalemler: list, yeni_cari_kodu: str | None) -> bool:
         if fis.cari_kodu != yeni_cari_kodu:
             return True
-            
-        # Sadece stok takibi yapılan (stok_disi olmayan) kalemleri filtrele.
-        eski_kalemler = [d for d in fis.detaylar if not d.stok_disi]
-        yeni_kalemler_stoklu = [k for k in yeni_kalemler if not k.get("stok_disi_birak", False)]
-        
-        # Kalem sayısı değişmişse doğrudan True dön.
-        if len(eski_kalemler) != len(yeni_kalemler_stoklu):
-            return True
-            
-        # İçerik kontrolü: Cins, Birim veya Miktar değişmiş mi? (O(N) karmaşıklığında hızlı kontrol)
-        eski_dict = {(d.agac_cinsi, d.birim, round(d.miktar, 2)): True for d in eski_kalemler}
-        for k in yeni_kalemler_stoklu:
-            key = (k["agac_cinsi"], k["birim"], round(float(k["miktar"]), 2))
-            if key not in eski_dict:
-                return True # Herhangi bir kalem farklıysa stok değişmiştir.
-        return False
+
+        eski_sayac = Counter(
+            (d.agac_cinsi, d.birim, round(float(d.miktar), 4))
+            for d in fis.detaylar
+            if not d.stok_disi
+        )
+        yeni_sayac = Counter(
+            (k["agac_cinsi"], k["birim"], round(float(k["miktar"]), 4))
+            for k in yeni_kalemler
+            if not k.get("stok_disi", k.get("stok_disi_birak", False))
+        )
+        return eski_sayac != yeni_sayac
 
     @staticmethod
-    def stoklari_geri_al(fis_id, cari_kodu):
-        """
-        Fişe bağlı onaylı stok hareketlerini geri çeker. 
-        Lookup Table optimizasyonu ile N+1 sorgu problemini çözer.
-        """
+    def stoklari_geri_al(fis_id: int, cari_kodu: str | None):
         eski_bildirimler = StokBildirim.query.filter_by(fis_id=fis_id).all()
         if not eski_bildirimler:
             return
 
-        # N+1 Çözümü: Cari'ye ait tüm mevcut stokları tek bir SELECT ile çekip belleğe (dict) alıyoruz.
-        mevcut_stoklar = {
-            (s.kalem, s.birim): s 
-            for s in MevcutStok.query.filter_by(cari_kodu=cari_kodu).all()
-        }
-        
+        mevcut_stoklar = {}
+        if cari_kodu:
+            mevcut_stoklar = {
+                (s.kalem, s.birim): s
+                for s in MevcutStok.query.filter_by(cari_kodu=cari_kodu).all()
+            }
+
         for b in eski_bildirimler:
-            # Sadece onaylanmış bildirimlerin rakamsal etkisi olduğu için onları geri çekiyoruz.
-            if b.durum == 'onaylandi':
+            if b.durum == "onaylandi":
                 mevcut = mevcut_stoklar.get((b.kalem, b.birim))
+                # Hayalet stok sismesini onlemek icin yalnizca fiilen uygulanan miktari iade et.
+                iade_miktari = (
+                    b.uygulanan_miktar if b.uygulanan_miktar is not None else b.islem_miktari
+                )
                 if mevcut:
-                    if b.tip == 'dusum':
-                        mevcut.miktar += b.islem_miktari # Düşülen miktarı iade et.
-                    elif b.tip == 'ekleme':
-                        mevcut.miktar = max(0.0, mevcut.miktar - b.islem_miktari) # Ekleneni geri al.
-            
-            # Bildirim her durumda silinmeli ki yenileriyle çakışmasın.
+                    if b.tip == "dusum":
+                        mevcut.miktar = round(mevcut.miktar + iade_miktari, 4)
+                    elif b.tip == "ekleme":
+                        mevcut.miktar = round(max(0.0, mevcut.miktar - iade_miktari), 4)
+                elif b.tip == "dusum" and iade_miktari > 0 and cari_kodu:
+                    db.session.add(
+                        MevcutStok(
+                            cari_kodu=cari_kodu,
+                            kalem=b.kalem,
+                            miktar=round(iade_miktari, 4),
+                            birim=b.birim,
+                        )
+                    )
             db.session.delete(b)
 
     @staticmethod
-    def fis_metadata_guncelle(fis, veri):
-        """Fişin ana meta verilerini (tarih, plaka, sevk bilgileri) günceller."""
-        tarih_str = veri.get("tarih")
-        if tarih_str:
-            fis.tarih = datetime.strptime(tarih_str, "%Y-%m-%d").date()
-        
-        fis.sevk_eden_cari = veri["sevk_eden_cari"].strip()
-        fis.cari_kodu = veri.get("cari_kodu")
-        fis.sevk_yeri_fabrika = veri["sevk_yeri_fabrika"].strip()
-        fis.fabrika_kodu = veri.get("fabrika_kodu")
-        fis.sevk_yeri_fis_no = veri["sevk_yeri_fis_no"].strip()
-        fis.plaka_no = veri["plaka_no"].strip()
+    def update_fis(fis_id: int, veri):
+        fis = db.session.get(Fis, fis_id)
+        if not fis:
+            raise EntityNotFoundError("Fiş bulunamadı.")
 
-    @staticmethod
-    def update_fis(fis_id, veri):
-        """
-        Mevcut fişi günceller. Stok değişimlerini algılar, gerekiyorsa 
-        eski hareketleri geri alır ve yenilerini oluşturur.
-        """
-        fis = Fis.query.get_or_404(fis_id)
+        parsed = FisService._validate_and_parse_fis_payload(veri)
         eski_cari_kodu = fis.cari_kodu
-        yeni_cari_kodu = veri.get("cari_kodu")
-        yeni_kalemler = veri.get("kalemler", [])
+        stok_degisti = FisService.stok_degisikligi_var_mi(
+            fis, parsed["kalemler"], parsed["cari_kodu"]
+        )
 
-        # 1. Stok Değişim Analizi
-        stok_degisti = FisService.stok_degisikligi_var_mi(fis, yeni_kalemler, yeni_cari_kodu)
-
-        # 2. Reversal (Geri Alma) İşlemi: Stok etkileyen bir değişim varsa eskiyi temizle.
         if stok_degisti:
             FisService.stoklari_geri_al(fis.id, eski_cari_kodu)
-        
-        # 3. Temizlik ve Başlık Güncelleme
-        # Detayları silip yeniden oluşturmak, "update" yerine "replace" mantığıyla veri bütünlüğünü korur.
-        FisDetayi.query.filter_by(fis_id=fis.id).delete()
-        FisService.fis_metadata_guncelle(fis, veri)
 
-        # 4. Yeni İçeriğin Oluşturulması
-        cari_obj = db.session.get(Cari, fis.cari_kodu) if fis.cari_kodu else None
+        FisDetayi.query.filter_by(fis_id=fis.id).delete(synchronize_session=False)
 
-        for k in yeni_kalemler:
-            miktar = float(k["miktar"])
-            birim_fiyat = float(k["birim_fiyat"])
-            toplam_tutar = round(miktar * birim_fiyat, 2)
-            k_stok_disi = k.get("stok_disi_birak", False)
-            
-            yeni_detay = FisDetayi(
-                fis_id=fis.id,
-                agac_cinsi=k["agac_cinsi"],
-                cap=k.get("cap", "-") or "-",
-                miktar=miktar,
-                birim=k["birim"],
-                birim_fiyat=birim_fiyat,
-                toplam_tutar=toplam_tutar,
-                stok_disi=k_stok_disi
-            )
-            db.session.add(yeni_detay)
+        fis.tarih = parsed["tarih"]
+        fis.sevk_eden_cari = parsed["sevk_eden_cari"]
+        fis.cari_kodu = parsed["cari_kodu"]
+        fis.sevk_yeri_fabrika = parsed["sevk_yeri_fabrika"]
+        fis.fabrika_kodu = parsed["fabrika_kodu"]
+        fis.sevk_yeri_fis_no = parsed["sevk_yeri_fis_no"]
+        fis.plaka_no = parsed["plaka_no"]
 
-            # Eğer stok değişmişse ve bu kalem stok takibine tabiyse yeni bildirim oluştur.
-            if not k_stok_disi and stok_degisti and cari_obj:
-                bildirim = StokBildirim(
-                    tip='dusum',
-                    cari_kodu=cari_obj.firma_kodu,
-                    kalem=k["agac_cinsi"],
-                    islem_miktari=miktar,
-                    birim=k["birim"],
-                    durum='bekliyor',
-                    fis_id=fis.id
-                )
-                db.session.add(bildirim)
-            
-        db.session.commit() # Tüm kompleks işlemler tek bir transaction olarak tamamlanır.
+        FisService._add_fis_items(
+            fis.id,
+            parsed["kalemler"],
+            parsed["cari_kodu"],
+            create_notifications=stok_degisti,
+        )
+        db.session.commit()
 
     @staticmethod
-    def delete_fis(fis_id):
-        """Fişi veritabanından tamamen siler. İlişkili detaylar (cascade) otomatik silinir."""
-        fis = Fis.query.get_or_404(fis_id)
+    def archive_fis(fis_id: int):
+        """Fişi listeden gizler (soft delete); stok ve bildirim geçmişi korunur."""
+        fis = db.session.get(Fis, fis_id)
+        if not fis:
+            raise EntityNotFoundError("Fiş bulunamadı.")
+        fis.aktif_mi = False
+        db.session.commit()
+
+    @staticmethod
+    def restore_fis(fis_id: int):
+        """Arşivlenmiş fişi tekrar aktif listeye alır."""
+        fis = db.session.get(Fis, fis_id)
+        if not fis:
+            raise EntityNotFoundError("Fiş bulunamadı.")
+        fis.aktif_mi = True
+        db.session.commit()
+
+    @staticmethod
+    def delete_fis(fis_id: int):
+        """Fişi kalıcı olarak siler ve onaylanmış stok düşümlerini geri alır."""
+        fis = db.session.get(Fis, fis_id)
+        if not fis:
+            raise EntityNotFoundError("Fiş bulunamadı.")
+        FisService.stoklari_geri_al(fis.id, fis.cari_kodu)
         db.session.delete(fis)
         db.session.commit()

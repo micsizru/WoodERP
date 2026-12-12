@@ -1,153 +1,280 @@
-from datetime import date, datetime
+import math
+from datetime import datetime
+from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
-from app.models import MevcutStok, GelecekStok, StokBildirim
+from app.models import Cari, Fis, GelecekStok, MevcutStok, StokBildirim
+from app.utils import istanbul_today
+
+
+def _parse_positive_float(value, field_label: str) -> float:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValidationError(f"{field_label} zorunludur.")
+    try:
+        raw = str(value).strip().replace(",", ".")
+        num = float(raw)
+    except (TypeError, ValueError):
+        raise ValidationError(f"{field_label} geçerli bir sayı olmalıdır.")
+    if not math.isfinite(num) or num <= 0:
+        raise ValidationError(f"{field_label} sıfırdan büyük sonlu bir sayı olmalıdır.")
+    return num
+
+
+def _parse_required_str(value, field_label: str) -> str:
+    text = (value or "").strip() if isinstance(value, str) else ""
+    if not text:
+        raise ValidationError(f"{field_label} zorunludur.")
+    return text
+
 
 class StokService:
     @staticmethod
+    def pending_notifications_query(as_of_date=None):
+        bugun = as_of_date or istanbul_today()
+        return (
+            StokBildirim.query.outerjoin(Fis, StokBildirim.fis_id == Fis.id)
+            .filter(
+                StokBildirim.durum == "bekliyor",
+                db.or_(
+                    StokBildirim.fis_id.is_(None),
+                    db.and_(Fis.aktif_mi.is_(True), Fis.tarih <= bugun),
+                ),
+            )
+        )
+
+    @staticmethod
     def process_future_stocks():
-        bugun = date.today()
-        zamani_gelenler = GelecekStok.query.filter(GelecekStok.teslim_tarihi <= bugun).all()
-        if zamani_gelenler:
-            aktif_bildirimler = StokBildirim.query.filter(StokBildirim.durum.in_(['bekliyor', 'reddedildi'])).all()
-            aktif_gelecek_stok_idleri = {b.gelecek_stok_id for b in aktif_bildirimler if b.gelecek_stok_id is not None}
-            
-            yeni_bildirimler = []
-            for g in zamani_gelenler:
-                if g.id not in aktif_gelecek_stok_idleri:
-                    yeni_bildirimler.append(StokBildirim(
-                        tip='ekleme',
+        bugun = istanbul_today()
+        zamani_gelenler = GelecekStok.query.filter(
+            GelecekStok.durum == "bekliyor",
+            GelecekStok.teslim_tarihi <= bugun,
+        ).all()
+        if not zamani_gelenler:
+            return
+
+        aktif_bildirimler = StokBildirim.query.filter(
+            StokBildirim.durum.in_(["bekliyor", "reddedildi"]),
+            StokBildirim.gelecek_stok_id.isnot(None),
+        ).all()
+        aktif_gelecek_stok_idleri = {b.gelecek_stok_id for b in aktif_bildirimler}
+
+        yeni_bildirimler = []
+        for g in zamani_gelenler:
+            if g.id not in aktif_gelecek_stok_idleri:
+                yeni_bildirimler.append(
+                    StokBildirim(
+                        tip="ekleme",
                         cari_kodu=g.cari_kodu,
                         kalem=g.kalem,
                         islem_miktari=g.miktar,
                         birim=g.birim,
-                        durum='bekliyor',
-                        gelecek_stok_id=g.id
-                    ))
-            if yeni_bildirimler:
-                db.session.bulk_save_objects(yeni_bildirimler)
-                db.session.commit()
+                        durum="bekliyor",
+                        gelecek_stok_id=g.id,
+                    )
+                )
+        if yeni_bildirimler:
+            db.session.add_all(yeni_bildirimler)
+            db.session.commit()
 
     @staticmethod
-    def approve_notification(bildirim_id):
-        bildirim = StokBildirim.query.get_or_404(bildirim_id)
-        if bildirim.durum != 'bekliyor':
+    def approve_notification(bildirim_id: int) -> bool:
+        bildirim = db.session.get(StokBildirim, bildirim_id)
+        if not bildirim:
+            raise EntityNotFoundError("Stok bildirimi bulunamadı.")
+        if bildirim.durum != "bekliyor":
             return False
 
-        mevcut = MevcutStok.query.filter_by(cari_kodu=bildirim.cari_kodu, kalem=bildirim.kalem, birim=bildirim.birim).first()
-        if bildirim.tip == 'dusum':
+        mevcut = MevcutStok.query.filter_by(
+            cari_kodu=bildirim.cari_kodu,
+            kalem=bildirim.kalem,
+            birim=bildirim.birim,
+        ).first()
+
+        if bildirim.tip == "dusum":
             if mevcut:
-                mevcut.miktar = max(0.0, mevcut.miktar - bildirim.islem_miktari)
+                gercek_dusus = min(mevcut.miktar, bildirim.islem_miktari)
+                mevcut.miktar = round(max(0.0, mevcut.miktar - gercek_dusus), 4)
+                bildirim.uygulanan_miktar = gercek_dusus
             else:
-                yeni_stok = MevcutStok(
-                    cari_kodu=bildirim.cari_kodu,
-                    kalem=bildirim.kalem,
-                    miktar=0.0,
-                    birim=bildirim.birim
+                db.session.add(
+                    MevcutStok(
+                        cari_kodu=bildirim.cari_kodu,
+                        kalem=bildirim.kalem,
+                        miktar=0.0,
+                        birim=bildirim.birim,
+                    )
                 )
-                db.session.add(yeni_stok)
-        elif bildirim.tip == 'ekleme':
+                bildirim.uygulanan_miktar = 0.0
+        elif bildirim.tip == "ekleme":
             if mevcut:
-                mevcut.miktar += bildirim.islem_miktari
+                mevcut.miktar = round(mevcut.miktar + bildirim.islem_miktari, 4)
             else:
-                yeni_stok = MevcutStok(
-                    cari_kodu=bildirim.cari_kodu,
-                    kalem=bildirim.kalem,
-                    miktar=bildirim.islem_miktari,
-                    birim=bildirim.birim
+                db.session.add(
+                    MevcutStok(
+                        cari_kodu=bildirim.cari_kodu,
+                        kalem=bildirim.kalem,
+                        miktar=round(bildirim.islem_miktari, 4),
+                        birim=bildirim.birim,
+                    )
                 )
-                db.session.add(yeni_stok)
-        
-        bildirim.durum = 'onaylandi'
+            bildirim.uygulanan_miktar = bildirim.islem_miktari
+
+        bildirim.durum = "onaylandi"
         if bildirim.gelecek_stok_id:
-            g_stok = GelecekStok.query.get(bildirim.gelecek_stok_id)
+            g_stok = db.session.get(GelecekStok, bildirim.gelecek_stok_id)
             if g_stok:
-                db.session.delete(g_stok)
-                
+                g_stok.durum = "teslim_alindi"
+
         db.session.commit()
         return True
 
     @staticmethod
-    def reject_notification(bildirim_id):
-        bildirim = StokBildirim.query.get_or_404(bildirim_id)
-        if bildirim.durum != 'bekliyor':
+    def reject_notification(bildirim_id: int) -> bool:
+        bildirim = db.session.get(StokBildirim, bildirim_id)
+        if not bildirim:
+            raise EntityNotFoundError("Stok bildirimi bulunamadı.")
+        if bildirim.durum != "bekliyor":
             return False
-        
-        bildirim.durum = 'reddedildi'
+
+        bildirim.durum = "reddedildi"
         db.session.commit()
         return True
+
+    @staticmethod
+    def _validate_cari(cari_kodu: str) -> str:
+        kod = _parse_required_str(cari_kodu, "Cari seçimi")
+        if not db.session.get(Cari, kod):
+            raise ValidationError("Seçilen cari kartı bulunamadı.")
+        return kod
 
     @staticmethod
     def add_manual_stock(veri):
-        cari_kodu = veri.get("cari_kodu")
-        kalem = veri.get("kalem")
-        miktar = float(veri.get("miktar", 0))
-        birim = veri.get("birim", "Ton")
-        
-        mevcut = MevcutStok.query.filter_by(cari_kodu=cari_kodu, kalem=kalem, birim=birim).first()
+        cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
+        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
+        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
+        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+
+        mevcut = MevcutStok.query.filter_by(
+            cari_kodu=cari_kodu, kalem=kalem, birim=birim
+        ).first()
         if mevcut:
-            mevcut.miktar += miktar
+            mevcut.miktar = round(mevcut.miktar + miktar, 4)
         else:
-            yeni = MevcutStok(cari_kodu=cari_kodu, kalem=kalem, miktar=miktar, birim=birim)
-            db.session.add(yeni)
-        
+            db.session.add(
+                MevcutStok(cari_kodu=cari_kodu, kalem=kalem, miktar=miktar, birim=birim)
+            )
         db.session.commit()
 
     @staticmethod
     def add_future_stock(veri):
-        cari_kodu = veri.get("cari_kodu")
-        kalem = veri.get("kalem")
-        miktar = float(veri.get("miktar", 0))
-        birim = veri.get("birim", "Ton")
-        teslim_tarihi_str = veri.get("teslim_tarihi")
-        
-        tarih = datetime.strptime(teslim_tarihi_str, "%Y-%m-%d").date() if teslim_tarihi_str else date.today()
-        yeni = GelecekStok(cari_kodu=cari_kodu, kalem=kalem, miktar=miktar, birim=birim, teslim_tarihi=tarih)
-        db.session.add(yeni)
+        cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
+        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
+        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
+        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+
+        teslim_tarihi_str = (veri.get("teslim_tarihi") or "").strip()
+        if teslim_tarihi_str:
+            try:
+                tarih = datetime.strptime(teslim_tarihi_str, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError("Teslim tarihi geçersiz (YYYY-AA-GG).")
+        else:
+            tarih = istanbul_today()
+
+        db.session.add(
+            GelecekStok(
+                cari_kodu=cari_kodu,
+                kalem=kalem,
+                miktar=miktar,
+                birim=birim,
+                teslim_tarihi=tarih,
+                durum="bekliyor",
+            )
+        )
         db.session.commit()
 
     @staticmethod
-    def delete_stock(tip, id):
-        if tip == 'mevcut':
-            kayit = MevcutStok.query.get_or_404(id)
-        elif tip == 'gelecek':
-            kayit = GelecekStok.query.get_or_404(id)
-            StokBildirim.query.filter_by(gelecek_stok_id=kayit.id).delete()
+    def delete_stock(tip: str, stock_id: int):
+        if tip == "mevcut":
+            kayit = db.session.get(MevcutStok, stock_id)
+            if not kayit:
+                raise EntityNotFoundError("Mevcut stok kaydı bulunamadı.")
+        elif tip == "gelecek":
+            kayit = db.session.get(GelecekStok, stock_id)
+            if not kayit:
+                raise EntityNotFoundError("Gelecek stok kaydı bulunamadı.")
+            StokBildirim.query.filter(
+                StokBildirim.gelecek_stok_id == kayit.id,
+                StokBildirim.durum.in_(["bekliyor", "reddedildi"]),
+            ).delete(synchronize_session=False)
+            StokBildirim.query.filter(
+                StokBildirim.gelecek_stok_id == kayit.id,
+                StokBildirim.durum == "onaylandi",
+            ).update({"gelecek_stok_id": None}, synchronize_session=False)
         else:
-            raise ValueError("Geçersiz işlem tipi.")
-            
+            raise ValidationError("Geçersiz stok tipi.")
+
         db.session.delete(kayit)
         db.session.commit()
 
     @staticmethod
-    def update_stock(tip, id, veri):
-        if tip == 'mevcut':
-            kayit = MevcutStok.query.get_or_404(id)
-            kayit.cari_kodu = veri.get("cari_kodu")
-            kayit.kalem = veri.get("kalem")
-            kayit.miktar = float(veri.get("miktar", 0))
-            kayit.birim = veri.get("birim", "Ton")
-        elif tip == 'gelecek':
-            kayit = GelecekStok.query.get_or_404(id)
-            kayit.cari_kodu = veri.get("cari_kodu")
-            kayit.kalem = veri.get("kalem")
-            kayit.miktar = float(veri.get("miktar", 0))
-            kayit.birim = veri.get("birim", "Ton")
-            teslim_tarihi_str = veri.get("teslim_tarihi")
-            if teslim_tarihi_str:
+    def update_stock(tip: str, stock_id: int, veri):
+        if tip not in ("mevcut", "gelecek"):
+            raise ValidationError("Geçersiz stok tipi.")
+
+        cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
+        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
+        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
+        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+
+        if tip == "mevcut":
+            kayit = db.session.get(MevcutStok, stock_id)
+            if not kayit:
+                raise EntityNotFoundError("Mevcut stok kaydı bulunamadı.")
+            cakisan = MevcutStok.query.filter(
+                MevcutStok.cari_kodu == cari_kodu,
+                MevcutStok.kalem == kalem,
+                MevcutStok.birim == birim,
+                MevcutStok.id != stock_id,
+            ).first()
+            if cakisan:
+                raise ValidationError(
+                    "Bu cari, odun cinsi ve birim için zaten başka bir mevcut stok kaydı var."
+                )
+            kayit.cari_kodu = cari_kodu
+            kayit.kalem = kalem
+            kayit.miktar = miktar
+            kayit.birim = birim
+            db.session.commit()
+            return
+
+        kayit = db.session.get(GelecekStok, stock_id)
+        if not kayit:
+            raise EntityNotFoundError("Gelecek stok kaydı bulunamadı.")
+        kayit.cari_kodu = cari_kodu
+        kayit.kalem = kalem
+        kayit.miktar = miktar
+        kayit.birim = birim
+
+        teslim_tarihi_str = (veri.get("teslim_tarihi") or "").strip()
+        if teslim_tarihi_str:
+            try:
                 kayit.teslim_tarihi = datetime.strptime(teslim_tarihi_str, "%Y-%m-%d").date()
-                
-            bildirim = StokBildirim.query.filter_by(gelecek_stok_id=kayit.id).filter(StokBildirim.durum.in_(['bekliyor', 'reddedildi'])).first()
-            if bildirim:
-                if kayit.teslim_tarihi > date.today():
-                    db.session.delete(bildirim)
-                else:
-                    if bildirim.durum == 'reddedildi':
-                        bildirim.durum = 'bekliyor'
-                    bildirim.cari_kodu = kayit.cari_kodu
-                    bildirim.kalem = kayit.kalem
-                    bildirim.islem_miktari = kayit.miktar
-                    bildirim.birim = kayit.birim
-        else:
-            raise ValueError("Geçersiz işlem tipi.")
-            
+            except ValueError:
+                raise ValidationError("Teslim tarihi geçersiz (YYYY-AA-GG).")
+
+        bildirim = StokBildirim.query.filter(
+            StokBildirim.gelecek_stok_id == kayit.id,
+            StokBildirim.durum.in_(["bekliyor", "reddedildi"]),
+        ).first()
+        if bildirim:
+            if kayit.teslim_tarihi > istanbul_today():
+                db.session.delete(bildirim)
+            else:
+                if bildirim.durum == "reddedildi":
+                    bildirim.durum = "bekliyor"
+                bildirim.cari_kodu = kayit.cari_kodu
+                bildirim.kalem = kayit.kalem
+                bildirim.islem_miktari = kayit.miktar
+                bildirim.birim = kayit.birim
+
         db.session.commit()

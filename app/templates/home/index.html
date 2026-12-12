@@ -1,53 +1,47 @@
 {% extends "layouts/base.html" %}
+{% block title %}Ana Sayfa – WoodERP Sevkiyat Sistemi{% endblock %}
 
 {% block content %}
-<!-- ─── Page Header ─── -->
 <div class="page-header text-center mb-4">
-    <h2 class="fw-bold"><i class="bi bi-speedometer2 me-2"></i>Sevkiyat Yönetim Paneli</h2>
+    <h1 class="h2 fw-bold"><i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>Sevkiyat Yönetim Paneli</h1>
     <div style="width: 80px; height: 4px; background: var(--ma-primary); margin: 12px auto; border-radius: 2px;"></div>
 </div>
 
-<!-- ─── Main Grid: Sol (stats + hızlı işlemler) | Sağ (son fişler) ─── -->
 <div class="row g-4">
-
-    <!-- ── Sol Kolon (8/12) ── -->
     <div class="col-12 col-lg-8 order-first">
-
-
-        <!-- Hızlı İşlemler -->
-        <h5 class="fw-bold mb-3"><i class="bi bi-lightning-fill text-warning me-1"></i>Hızlı İşlemler</h5>
+        <h2 class="h5 fw-bold mb-3"><i class="bi bi-lightning-fill text-warning me-1" aria-hidden="true"></i>Hızlı İşlemler</h2>
         <div class="row g-3">
             <div class="col-12 col-sm-6">
-                <a href="{{ url_for('fis.yeni_fis_formu') }}" class="action-card card h-100 text-decoration-none transition shadow-sm border-0">
+                <a href="{{ url_for('fis.yeni_fis_formu') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
                     <div class="card-body text-center p-4">
-                        <div class="display-4 mb-3">📝</div>
+                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-file-earmark-plus-fill" aria-hidden="true"></i></div>
                         <div class="action-title fw-bold text-dark fs-5">Yeni Fiş Oluştur</div>
                         <p class="text-muted mb-0">Sevkiyat girişi yapın</p>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6">
-                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="action-card card h-100 text-decoration-none transition shadow-sm border-0">
+                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
                     <div class="card-body text-center p-4">
-                        <div class="display-4 mb-3">📋</div>
+                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></div>
                         <div class="action-title fw-bold text-dark fs-5">Fişleri Görüntüle</div>
                         <p class="text-muted mb-0">Kayıtları inceleyin</p>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6">
-                <a href="{{ url_for('raporlar.raporlar') }}" class="action-card card h-100 text-decoration-none transition shadow-sm border-0">
+                <a href="{{ url_for('raporlar.raporlar') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
                     <div class="card-body text-center p-4">
-                        <div class="display-4 mb-3">📊</div>
+                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i></div>
                         <div class="action-title fw-bold text-dark fs-5">Rapor Sorgula</div>
-                        <p class="text-muted mb-0">Excel rapor hazırlayın</p>
+                        <p class="text-muted mb-0">Excel ve PDF rapor hazırlayın</p>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6">
-                <a href="{{ url_for('stoklar.stoklar') }}" class="action-card card h-100 text-decoration-none transition shadow-sm border-0">
+                <a href="{{ url_for('stoklar.stoklar') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
                     <div class="card-body text-center p-4">
-                        <div class="display-4 mb-3">📦</div>
+                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-box-seam-fill" aria-hidden="true"></i></div>
                         <div class="action-title fw-bold text-dark fs-5">Stok Yönetimi</div>
                         <p class="text-muted mb-0">Stok ve taahhüt takibi</p>
                     </div>
@@ -56,50 +50,54 @@
         </div>
     </div>
 
-    <!-- ── Sağ Kolon (4/12): Son Tarihli Fişler ── -->
-    {% if son_fisler %}
     <div class="col-12 col-lg-4">
         <div class="form-section h-100 p-0 overflow-hidden border-0 shadow-sm">
             <div class="px-3 py-3 border-bottom bg-light d-flex align-items-center">
-                <i class="bi bi-clock-history text-success me-2 fs-5"></i>
-                <h6 class="fw-bold mb-0">Son Tarihli Fişler</h6>
+                <i class="bi bi-clock-history text-success me-2 fs-5" aria-hidden="true"></i>
+                <h2 class="h6 fw-bold mb-0">Son Tarihli Fişler</h2>
             </div>
+            {% if son_fisler %}
             <div class="table-responsive">
                 <table class="table table-hover table-sm mb-0 son-fis-table align-middle" style="table-layout: fixed;">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 45px;" class="ps-3 py-2">#</th>
-                            <th style="width: 75px;" class="py-2">Tarih</th>
-                            <th class="py-2">Cari</th>
-                            <th style="width: 50px;" class="text-end pe-3 py-2">İşlem</th>
+                            <th scope="col" style="width: 48px;" class="ps-3 py-2">#</th>
+                            <th scope="col" style="width: 78px;" class="py-2">Tarih</th>
+                            <th scope="col" class="py-2">Cari</th>
+                            <th scope="col" style="width: 54px;" class="text-end pe-3 py-2">İşlem</th>
                         </tr>
                     </thead>
                     <tbody class="border-top-0">
                         {% for fis in son_fisler %}
-                        <tr onclick="window.location='{{ url_for('fis.fis_detay', fis_id=fis.id) }}'">
+                        <tr class="position-relative">
                             <td class="ps-3 text-muted small fw-semibold">#{{ fis.id }}</td>
                             <td class="text-nowrap small">{{ fis.tarih.strftime('%d.%m.%y') }}</td>
-                            <td class="small fw-medium">
-                                <div class="son-fis-cari-wrapper" title="{{ fis.guncel_sevk_eden_cari }}">
+                            <td class="small fw-medium text-truncate" title="{{ fis.guncel_sevk_eden_cari }}">
+                                <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="stretched-link text-decoration-none text-dark" aria-label="Fiş #{{ fis.id }} detayını aç">
                                     {{ fis.guncel_sevk_eden_cari }}
-                                </div>
+                                </a>
                             </td>
                             <td class="text-end pe-3">
-                                <i class="bi bi-chevron-right text-muted"></i>
+                                <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <div class="p-3 text-center border-top">
-                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="small text-success text-decoration-none fw-bold">
-                    Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+            <div class="p-2 text-center border-top">
+                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-sm btn-link text-success text-decoration-none fw-bold py-2 px-3">
+                    Tümünü Gör <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                 </a>
             </div>
+            {% else %}
+            <div class="p-4 text-center text-muted">
+                <i class="bi bi-inbox fs-2 d-block mb-2" aria-hidden="true"></i>
+                <p class="small mb-2">Henüz aktif sevkiyat fişi bulunmuyor.</p>
+                <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-sm btn-ma-primary">İlk Fişi Oluştur</a>
+            </div>
+            {% endif %}
         </div>
     </div>
-    {% endif %}
-
 </div>
 {% endblock %}

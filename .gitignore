@@ -4,8 +4,11 @@ venv/
 
 # veritabanı ve çevre değişkenleri / database and environment variables / база данных и переменные окружения
 *.db
+*.db-wal
+*.db-shm
 veritabani.db
 .env
+.pytest_cache/
 
 # editor ayarları / editor settings / настройки редактора
 .vscode/
@@ -15,3 +18,4 @@ pyrightconfig.json
 .deprecated_monolith/
 .agents/
 scratch
+_arsiv/

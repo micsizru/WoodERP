@@ -1,225 +1,251 @@
 {% extends "layouts/base.html" %}
+{% block title %}Rapor Merkezi – WoodERP{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
-        <h2 class="h3 mb-0"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Rapor Sorgulama Merkezi</h2>
+<div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 class="h2"><i class="bi bi-bar-chart-line-fill me-2" aria-hidden="true"></i>Rapor Sorgulama Merkezi</h1>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-ma-primary btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'excel')">
+            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Tümünü Excel İndir
+        </button>
+        <button type="button" class="btn btn-ma-danger btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'pdf')">
+            <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>Tümünü PDF İndir
+        </button>
     </div>
+</div>
 
-    <div class="card shadow-sm mb-4 border-0 rounded-4">
-        <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-center">
-            <div class="mb-3 mb-md-0">
-                <h5 class="card-title text-primary mb-0"><i class="bi bi-cloud-download-fill me-2"></i>Tüm Zamanları İndir</h5>
-            </div>
-            <div class="btn-group shadow-sm">
-                <button class="btn btn-success px-4" onclick="raporHizliIndir('god_mode', 'excel')">
-                    <i class="bi bi-file-earmark-excel-fill me-2"></i>Excel İndir
-                </button>
-                <button class="btn btn-danger px-4" onclick="raporHizliIndir('god_mode', 'pdf')">
-                    <i class="bi bi-filetype-pdf me-2"></i>PDF İndir
-                </button>
-            </div>
-        </div>
+<div id="raporDurum" class="alert d-none mb-4" role="status" aria-live="polite"></div>
+
+<!-- ADIM 1: FİRMA FİLTRESİ -->
+<div class="form-section mb-4">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="report-step-badge">1</span>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">Firma Filtresi <span class="text-muted fw-normal small">(İsteğe bağlı)</span></h2>
     </div>
-
-    <div class="card shadow-sm mb-4 border-0 rounded-4">
-        <div class="card-header bg-white py-3 border-bottom-0" style="border-top-left-radius: 1rem; border-top-right-radius: 1rem;">
-            <h6 class="mb-0 fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Hızlı Raporlar</h6>
-        </div>
-        <div class="card-body">
-            <div class="row g-3">
-                {% set hizli_filtreler = [
-                    ('bugun', 'Bugün', 'bi-calendar-day'),
-                    ('son_3_gun', 'Son 3 Gün', 'bi-calendar3'),
-                    ('son_hafta', 'Son Hafta', 'bi-calendar-week'),
-                    ('bu_hafta', 'Bu Hafta', 'bi-calendar2-week'),
-                    ('onceki_hafta', 'Önceki Hafta', 'bi-calendar2-minus'),
-                    ('son_ay', 'Son Ay', 'bi-calendar-month')
-                ] %}
-                
-                {% for kod, etiket, ikon in hizli_filtreler %}
-                <div class="col-6 col-md-4 col-lg-2">
-                    <div class="dropdown d-grid">
-                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi {{ ikon }} me-1"></i> {{ etiket }}
-                        </button>
-                        <ul class="dropdown-menu shadow w-100 border-0 text-center rounded-3">
-                            <li><button class="dropdown-item py-2" onclick="raporHizliIndir('{{ kod }}', 'excel')"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i>Excel</button></li>
-                            <li><button class="dropdown-item py-2" onclick="raporHizliIndir('{{ kod }}', 'pdf')"><i class="bi bi-filetype-pdf text-danger me-2"></i>PDF</button></li>
-                        </ul>
-                    </div>
-                </div>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-bold small" for="filter-cari">Sevk Eden Cari</label>
+            <select class="form-select" id="filter-cari" onchange="toggleManualInput('filter-cari')">
+                <option value="">-- Tüm Cariler --</option>
+                {% for c in cariler %}
+                <option value="{{ c.firma_kodu }}">{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
                 {% endfor %}
+                <option value="other">-- Diğer / Manuel İsim Ara --</option>
+            </select>
+            <div class="mt-2" id="filter-cari-manual-container" style="display:none;">
+                <label for="filter-cari-manual" class="visually-hidden">Manuel cari adı</label>
+                <input type="text" class="form-control form-control-sm" id="filter-cari-manual" placeholder="Manuel cari adı girin...">
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-bold small" for="filter-fabrika">Sevk Yeri / Fabrika</label>
+            <select class="form-select" id="filter-fabrika" onchange="toggleManualInput('filter-fabrika')">
+                <option value="">-- Tüm Fabrikalar --</option>
+                {% for f in fabrikalar %}
+                <option value="{{ f.firma_kodu }}">{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
+                {% endfor %}
+                <option value="other">-- Diğer / Manuel İsim Ara --</option>
+            </select>
+            <div class="mt-2" id="filter-fabrika-manual-container" style="display:none;">
+                <label for="filter-fabrika-manual" class="visually-hidden">Manuel fabrika adı</label>
+                <input type="text" class="form-control form-control-sm" id="filter-fabrika-manual" placeholder="Manuel fabrika adı girin...">
             </div>
         </div>
     </div>
+</div>
 
-    <div class="card shadow-sm mb-4 border-top border-primary border-3 rounded-4">
-        <div class="card-header bg-white py-3 border-bottom-0" style="border-top-left-radius: 1rem; border-top-right-radius: 1rem;">
-            <h6 class="mb-0 fw-bold"><i class="bi bi-funnel-fill text-primary me-2"></i>Detaylı Raporlama ve Firma Filtreleri</h6>
+<!-- ADIM 2: HIZLI DÖNEMLER -->
+<div class="form-section mb-4">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="report-step-badge">2</span>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">Hızlı Dönem Seçimi</h2>
+    </div>
+    <div class="row g-2">
+        {% set hizli_filtreler = [
+            ('bugun', 'Bugün', 'bi-calendar-day'),
+            ('son_3_gun', 'Son 3 Gün', 'bi-calendar3'),
+            ('son_hafta', 'Son 7 Gün', 'bi-calendar-week'),
+            ('bu_hafta', 'Bu Hafta', 'bi-calendar2-week'),
+            ('onceki_hafta', 'Önceki Hafta', 'bi-calendar2-minus'),
+            ('son_ay', 'Son 1 Ay', 'bi-calendar-month'),
+            ('tumu', 'Filtreli Tümü', 'bi-collection')
+        ] %}
+        {% for kod, etiket, ikon in hizli_filtreler %}
+        <div class="col-6 col-sm-4 col-lg-3">
+            <div class="dropdown d-grid">
+                <button class="report-quick-btn dropdown-toggle d-flex align-items-center justify-content-center gap-2"
+                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi {{ ikon }} text-ma-primary" aria-hidden="true"></i>
+                    <span>{{ etiket }}</span>
+                </button>
+                <ul class="dropdown-menu shadow w-100 border-0 rounded-3">
+                    <li>
+                        <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'excel')">
+                            <i class="bi bi-file-earmark-excel-fill text-success me-2" aria-hidden="true"></i>Excel İndir
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'pdf')">
+                            <i class="bi bi-filetype-pdf text-danger me-2" aria-hidden="true"></i>PDF İndir
+                        </button>
+                    </li>
+                </ul>
+            </div>
         </div>
-        <div class="card-body px-4 pb-4">
-            
-            <div class="row g-4 mb-4">
-                <div class="col-md-6">
-                    <label class="form-label text-muted small fw-bold" for="filter-cari">Cari Filtresi</label>
-                    <div class="input-group shadow-sm rounded-3">
-                        <span class="input-group-text bg-white border-end-0 rounded-start-3"><i class="bi bi-person-badge"></i></span>
-                        <select class="form-select border-start-0 rounded-end-3" id="filter-cari" onchange="toggleManualInput('filter-cari')">
-                            <option value="">-- Tüm Cariler --</option>
-                            {% for c in cariler %}
-                            <option value="{{ c.firma_kodu }}">{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
-                            {% endfor %}
-                            <option value="other">-- Diğer / Manuel Giriş --</option>
-                        </select>
-                    </div>
-                    <div class="mt-2" id="filter-cari-manual-container" style="display:none;">
-                        <input type="text" class="form-control form-control-sm" id="filter-cari-manual" placeholder="Manuel firma adı girin (örn: ABC FABRİKA)">
-                        <div class="form-text text-muted" style="font-size: 0.65rem;">Eski fişlerdeki yazıma göre arama yapar.</div>
-                    </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ADIM 3: DETAYLI DÖNEM SEÇİCİ -->
+<div class="form-section mb-4">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="report-step-badge">3</span>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">Detaylı Dönem Seçici</h2>
+    </div>
+
+    <ul class="nav nav-pills nav-fill gap-2 bg-light p-2 rounded-3 mb-4 report-mode-tabs" id="raporModeTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-ay-btn" data-bs-toggle="tab" data-bs-target="#tab-ay" type="button" role="tab" aria-selected="true">
+                <i class="bi bi-calendar-month me-1" aria-hidden="true"></i>Aylık
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-hafta-btn" data-bs-toggle="tab" data-bs-target="#tab-hafta" type="button" role="tab" aria-selected="false">
+                <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Haftalık
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-yil-btn" data-bs-toggle="tab" data-bs-target="#tab-yil" type="button" role="tab" aria-selected="false">
+                <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Yıllık
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-ozel-btn" data-bs-toggle="tab" data-bs-target="#tab-ozel" type="button" role="tab" aria-selected="false">
+                <i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Özel Aralık
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="raporModeContent">
+        <!-- Aylık -->
+        <div class="tab-pane fade show active" id="tab-ay" role="tabpanel" aria-labelledby="tab-ay-btn">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label for="select-ay-yil" class="form-label fw-bold small">Yıl</label>
+                    <select class="form-select" id="select-ay-yil">
+                        {% for yil in yillar %}
+                        <option value="{{ yil }}">{{ yil }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label text-muted small fw-bold" for="filter-fabrika">Fabrika Filtresi</label>
-                    <div class="input-group shadow-sm rounded-3">
-                        <span class="input-group-text bg-white border-end-0 rounded-start-3"><i class="bi bi-factory"></i></span>
-                        <select class="form-select border-start-0 rounded-end-3" id="filter-fabrika" onchange="toggleManualInput('filter-fabrika')">
-                            <option value="">-- Tüm Fabrikalar --</option>
-                            {% for f in fabrikalar %}
-                            <option value="{{ f.firma_kodu }}">{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
-                            {% endfor %}
-                            <option value="other">-- Diğer / Manuel Giriş --</option>
-                        </select>
-                    </div>
-                    <div class="mt-2" id="filter-fabrika-manual-container" style="display:none;">
-                        <input type="text" class="form-control form-control-sm" id="filter-fabrika-manual" placeholder="Manuel fabrika adı girin...">
-                        <div class="form-text text-muted" style="font-size: 0.65rem;">Eski fişlerdeki yazıma göre arama yapar.</div>
-                    </div>
+                <div class="col-12 col-sm-6 col-md-4">
+                    <label for="select-ay" class="form-label fw-bold small">Ay</label>
+                    <select class="form-select" id="select-ay">
+                        {% for i in range(1, 13) %}
+                        <option value="{{ i }}">{{ aylar[i] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2 d-grid">
+                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ay', 'excel')">
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel
+                    </button>
+                </div>
+                <div class="col-6 col-md-3 d-grid">
+                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ay', 'pdf')">
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF
+                    </button>
                 </div>
             </div>
+        </div>
 
-            <hr class="text-muted mb-4 opacity-25">
-
-            <h6 class="mb-3 fw-bold text-secondary"><i class="bi bi-search me-2"></i>Zaman Bazlı Sorgulamalar</h6>
-            <div class="row g-4">
-                
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm border-0 bg-light rounded-4">
-                        <div class="card-body d-flex flex-column">
-                            <h6 class="card-title text-primary fw-bold"><i class="bi bi-calendar-range me-2"></i>Yıl Raporu</h6>
-                            <div class="mt-auto pt-3">
-                                <label class="form-label small text-muted" for="select-yil">Yıl Seçimi</label>
-                                <div class="input-group shadow-sm rounded-3">
-                                    <select class="form-select rounded-start-3" id="select-yil">
-                                        {% for yil in yillar %}
-                                        <option value="{{ yil }}">{{ yil }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button class="btn btn-outline-success border-start-0" onclick="raporIndir('yil', 'excel')" title="Excel İndir"><i class="bi bi-file-earmark-excel-fill"></i></button>
-                                    <button class="btn btn-outline-danger rounded-end-3" onclick="raporIndir('yil', 'pdf')" title="PDF İndir"><i class="bi bi-filetype-pdf"></i></button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Haftalık -->
+        <div class="tab-pane fade" id="tab-hafta" role="tabpanel" aria-labelledby="tab-hafta-btn">
+            <div class="row g-3 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label for="select-hafta-yil" class="form-label fw-bold small">Yıl</label>
+                    <select class="form-select" id="select-hafta-yil" onchange="haftalariGuncelle()">
+                        {% for yil in yillar %}
+                        <option value="{{ yil }}">{{ yil }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm border-0 bg-light rounded-4">
-                        <div class="card-body d-flex flex-column">
-                            <h6 class="card-title text-primary fw-bold"><i class="bi bi-calendar-month me-2"></i>Ay Raporu</h6>
-                            <div class="mt-auto pt-3">
-                                <label class="form-label small text-muted">Yıl ve Ay Seçimi</label>
-                                <div class="input-group shadow-sm rounded-3">
-                                    <select class="form-select rounded-start-3" id="select-ay-yil" style="max-width: 40%;">
-                                        {% for yil in yillar %}
-                                        <option value="{{ yil }}">{{ yil }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <select class="form-select" id="select-ay">
-                                        {% for i in range(1, 13) %}
-                                        <option value="{{ i }}">{{ aylar[i] }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button class="btn btn-outline-success border-start-0" onclick="raporIndir('ay', 'excel')" title="Excel İndir"><i class="bi bi-file-earmark-excel-fill"></i></button>
-                                    <button class="btn btn-outline-danger rounded-end-3" onclick="raporIndir('ay', 'pdf')" title="PDF İndir"><i class="bi bi-filetype-pdf"></i></button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-6 col-md-3">
+                    <label for="select-hafta-ay" class="form-label fw-bold small">Ay</label>
+                    <select class="form-select" id="select-hafta-ay" onchange="haftalariGuncelle()">
+                        {% for i in range(1, 13) %}
+                        <option value="{{ i }}">{{ aylar[i] }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm border-0 bg-light rounded-4">
-                        <div class="card-body d-flex flex-column">
-                            <h6 class="card-title text-primary fw-bold"><i class="bi bi-calendar2-range me-2"></i>Tarih Aralığı</h6>
-                            <div class="mt-auto pt-3">
-                                <div class="input-group input-group-sm mb-2 shadow-sm rounded-3">
-                                    <span class="input-group-text bg-white rounded-start-3" style="width: 70px;">Başlangıç</span>
-                                    <input type="date" class="form-control rounded-end-3" id="input-baslangic" value="{{ bugun }}">
-                                </div>
-                                <div class="input-group input-group-sm mb-2 shadow-sm rounded-3">
-                                    <span class="input-group-text bg-white rounded-start-3" style="width: 70px;">Bitiş</span>
-                                    <input type="date" class="form-control rounded-end-3" id="input-bitis" value="{{ bugun }}">
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <button class="btn btn-sm btn-outline-success w-50 rounded-3" onclick="raporIndir('ozel', 'excel')"><i class="bi bi-file-earmark-excel-fill me-1"></i> Excel</button>
-                                    <button class="btn btn-sm btn-outline-danger w-50 rounded-3" onclick="raporIndir('ozel', 'pdf')"><i class="bi bi-filetype-pdf me-1"></i> PDF</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-12 col-md-4">
+                    <label for="select-hafta-no" class="form-label fw-bold small">Hafta</label>
+                    <select class="form-select" id="select-hafta-no"></select>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 shadow-sm border-0 bg-light rounded-4">
-                        <div class="card-body d-flex flex-column">
-                            <h6 class="card-title text-primary fw-bold"><i class="bi bi-calendar-week me-2"></i>Hafta Raporu</h6>
-                            <div class="mt-auto pt-3">
-                                <div class="d-flex gap-1 mb-2">
-                                    <select class="form-select form-select-sm shadow-sm rounded-3" id="select-hafta-yil" onchange="haftalariGuncelle()">
-                                        {% for yil in yillar %}
-                                        <option value="{{ yil }}">{{ yil }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <select class="form-select form-select-sm shadow-sm rounded-3" id="select-hafta-ay" onchange="haftalariGuncelle()">
-                                        {% for i in range(1, 13) %}
-                                        <option value="{{ i }}">{{ aylar[i] }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="input-group input-group-sm shadow-sm rounded-3">
-                                    <select class="form-select rounded-start-3" id="select-hafta-no"></select>
-                                    <button class="btn btn-outline-success border-start-0" onclick="raporIndir('hafta', 'excel')" title="Excel İndir"><i class="bi bi-file-earmark-excel-fill"></i></button>
-                                    <button class="btn btn-outline-danger rounded-end-3" onclick="raporIndir('hafta', 'pdf')" title="PDF İndir"><i class="bi bi-filetype-pdf"></i></button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-6 col-md-1 d-grid">
+                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'hafta', 'excel')" aria-label="Haftalık Excel İndir">
+                        <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
+                    </button>
                 </div>
+                <div class="col-6 col-md-2 d-grid">
+                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'hafta', 'pdf')">
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF
+                    </button>
+                </div>
+            </div>
+        </div>
 
-                <div class="col-md-6 col-lg-8">
-                    <div class="card h-100 shadow-sm border-success bg-success bg-opacity-10 rounded-4">
-                        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center">
-                            <h6 class="card-title text-success fw-bold"><i class="bi bi-funnel-fill me-2"></i>Filtreli Tüm Zamanlar</h6>
-                            <p class="small text-success text-opacity-75 mb-3 px-md-4">  <strong>   </strong>   </p> <!-- burayı  iyi mogladım, eğer tasarımı sıçtırtmıyorsa değiştirmeye gerek yok. -->
-                            <div class="d-flex gap-3 w-100 justify-content-center" style="max-width: 400px;">
-                                <button class="btn btn-success w-50 shadow-sm rounded-3" onclick="raporIndir('tumu', 'excel')">
-                                    <i class="bi bi-file-earmark-excel-fill me-1"></i> Excel Olarak
-                                </button>
-                                <button class="btn btn-danger w-50 shadow-sm rounded-3" onclick="raporIndir('tumu', 'pdf')">
-                                    <i class="bi bi-filetype-pdf me-1"></i> PDF Olarak
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Yıllık -->
+        <div class="tab-pane fade" id="tab-yil" role="tabpanel" aria-labelledby="tab-yil-btn">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6">
+                    <label for="select-yil" class="form-label fw-bold small">Yıl Seçimi</label>
+                    <select class="form-select" id="select-yil">
+                        {% for yil in yillar %}
+                        <option value="{{ yil }}">{{ yil }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 d-grid">
+                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'yil', 'excel')">
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel İndir
+                    </button>
+                </div>
+                <div class="col-6 col-md-3 d-grid">
+                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'yil', 'pdf')">
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF İndir
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Özel Tarih Aralığı -->
+        <div class="tab-pane fade" id="tab-ozel" role="tabpanel" aria-labelledby="tab-ozel-btn">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label for="input-baslangic" class="form-label fw-bold small">Başlangıç Tarihi</label>
+                    <input type="date" class="form-control" id="input-baslangic" value="{{ bugun }}">
+                </div>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label for="input-bitis" class="form-label fw-bold small">Bitiş Tarihi</label>
+                    <input type="date" class="form-control" id="input-bitis" value="{{ bugun }}">
+                </div>
+                <div class="col-6 col-md-3 d-grid">
+                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ozel', 'excel')">
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel İndir
+                    </button>
+                </div>
+                <div class="col-6 col-md-3 d-grid">
+                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ozel', 'pdf')">
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF İndir
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- PDF Render Alanı (Ekran dışı - html2canvas ölçebilsin) -->
-<div id="pdf-render-area" style="position:fixed; left:-9999px; top:0; width:1100px; background:white;"></div>
+<div id="pdf-render-area" aria-hidden="true" style="position:fixed; left:-9999px; top:0; width:1100px; background:white;"></div>
 {% endblock %}
 
 {% block scripts %}
@@ -229,6 +255,18 @@
     const RAPOR_INDIR_URL = "{{ url_for('raporlar.rapor_indir') }}";
     const RAPOR_INDIR_PDF_URL = "{{ url_for('raporlar.rapor_indir_pdf') }}";
     const TURKCE_AYLAR = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+    function durumGoster(tip, mesaj) {
+        const el = document.getElementById("raporDurum");
+        el.className = `alert alert-${tip} mb-4`;
+        el.textContent = mesaj;
+    }
+
+    function durumTemizle() {
+        const el = document.getElementById("raporDurum");
+        el.className = "alert d-none mb-4";
+        el.textContent = "";
+    }
 
     function toggleManualInput(id) {
         const select = document.getElementById(id);
@@ -245,146 +283,87 @@
     function getFirmaFiltreleri() {
         const cariSelectValue = document.getElementById("filter-cari").value;
         const fabrikaSelectValue = document.getElementById("filter-fabrika").value;
-        
-        let cariKodu = "";
-        let cariAdi = "";
-        let fabrikaKodu = "";
-        let fabrikaAdi = "";
+        let cariKodu = "", cariAdi = "", fabrikaKodu = "", fabrikaAdi = "";
 
-        if (cariSelectValue === 'other') {
-            cariAdi = document.getElementById("filter-cari-manual").value.trim();
-        } else {
-            cariKodu = cariSelectValue;
-        }
+        if (cariSelectValue === 'other') cariAdi = document.getElementById("filter-cari-manual").value.trim();
+        else cariKodu = cariSelectValue;
 
-        if (fabrikaSelectValue === 'other') {
-            fabrikaAdi = document.getElementById("filter-fabrika-manual").value.trim();
-        } else {
-            fabrikaKodu = fabrikaSelectValue;
-        }
-        
+        if (fabrikaSelectValue === 'other') fabrikaAdi = document.getElementById("filter-fabrika-manual").value.trim();
+        else fabrikaKodu = fabrikaSelectValue;
+
         return `&cari_kodu=${encodeURIComponent(cariKodu)}&cari_adi=${encodeURIComponent(cariAdi)}&fabrika_kodu=${encodeURIComponent(fabrikaKodu)}&fabrika_adi=${encodeURIComponent(fabrikaAdi)}`;
     }
 
-    function raporHizliIndir(filtre, format = 'excel') {
-        const e = window.event;
-        if (e) e.preventDefault();
-        const btn = e ? e.target.closest('button') : null;
-
-        // RAM Darboğazı Koruması: Tarih alanları boşsa ve tüm zamanlar isteniyorsa uyar
-        if (filtre === 'god_mode') {
-            const baslangic = document.getElementById("input-baslangic").value;
-            const bitis = document.getElementById("input-bitis").value;
-            if (!baslangic && !bitis) {
-                const onay = confirm("Tarih aralığı seçmediniz. Tüm zamanların geçmiş verisini indirmek üzeresiniz. Bu işlem sunucuyu yorabilir ve uzun sürebilir. Devam etmek istediğinize emin misiniz?");
-                if (!onay) return;
-            }
-        }
-
+    function raporHizliIndir(btn, filtre, format) {
+        durumTemizle();
         const baseUrl = format === 'pdf' ? RAPOR_INDIR_PDF_URL : RAPOR_INDIR_URL;
-        let url = `${baseUrl}?filtre=${filtre}`;
-        
-        if (filtre !== 'god_mode') {
-            url += getFirmaFiltreleri();
-        }
-        
-        if (format === 'excel') {
-            indirExcelJS(url, btn);
-        } else {
-            indirPDFJS(url, btn);
-        }
+        let url = `${baseUrl}?filtre=${encodeURIComponent(filtre)}`;
+        if (filtre !== 'god_mode') url += getFirmaFiltreleri();
+
+        if (format === 'excel') indirExcelJS(url, btn);
+        else indirPDFJS(url, btn, `WoodERP_Rapor_${filtre}.pdf`);
     }
 
-    function raporIndir(tip, format = 'excel') {
-        const e = window.event;
-        if (e) e.preventDefault();
-        const btn = e ? e.target.closest('button') : null;
-
-        // RAM Darboğazı Koruması: 'tumu' veya 'ozel' (boş bırakılmışsa) durumunda onayla
-        if (tip === "tumu" || tip === "ozel") {
-            const baslangic = document.getElementById("input-baslangic").value;
-            const bitis = document.getElementById("input-bitis").value;
-            
-            if (!baslangic && !bitis) {
-                const onay = confirm("Tarih aralığı seçmediniz. Tüm zamanların geçmiş verisini indirmek üzeresiniz. Bu işlem sunucuyu yorabilir ve uzun sürebilir. Devam etmek istediğinize emin misiniz?");
-                if (!onay) return;
-            }
-        }
-
+    function raporIndir(btn, tip, format) {
+        durumTemizle();
         const baseUrl = format === 'pdf' ? RAPOR_INDIR_PDF_URL : RAPOR_INDIR_URL;
-        let url = `${baseUrl}?filtre=`;
+        let filtreKod = tip;
 
-        if (tip === "tumu") {
-            url += "tumu";
-        } else if (tip === "yil") {
-            url += `yil_${document.getElementById("select-yil").value}`;
+        if (tip === "yil") {
+            filtreKod = `yil_${document.getElementById("select-yil").value}`;
         } else if (tip === "ay") {
             const yil = document.getElementById("select-ay-yil").value;
             const ay = document.getElementById("select-ay").value.padStart(2, "0");
-            url += `ay_${yil}_${ay}`;
+            filtreKod = `ay_${yil}_${ay}`;
         } else if (tip === "hafta") {
             const yil = document.getElementById("select-hafta-yil").value;
             const ay = document.getElementById("select-hafta-ay").value.padStart(2, "0");
             const haftaNo = document.getElementById("select-hafta-no").value;
-            url += `hafta_${yil}_${ay}_${haftaNo}`;
+            filtreKod = `hafta_${yil}_${ay}_${haftaNo}`;
         } else if (tip === "ozel") {
             const baslangic = document.getElementById("input-baslangic").value;
             const bitis = document.getElementById("input-bitis").value;
             if (!baslangic || !bitis) {
-                alert("Lütfen başlangıç ve bitiş tarihlerini tam seçin.");
+                durumGoster("warning", "Lütfen başlangıç ve bitiş tarihlerini tam seçin.");
                 return;
             }
             if (baslangic > bitis) {
-                alert("Başlangıç tarihi, bitiş tarihinden sonra olamaz.");
+                durumGoster("warning", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
                 return;
             }
-            url += `ozel&baslangic=${baslangic}&bitis=${bitis}`;
+            filtreKod = `ozel&baslangic=${baslangic}&bitis=${bitis}`;
         }
 
-        url += getFirmaFiltreleri();
-        
-        if (format === 'excel') {
-            indirExcelJS(url, btn);
-        } else {
-            indirPDFJS(url, btn);
-        }
+        const url = `${baseUrl}?filtre=${filtreKod}${getFirmaFiltreleri()}`;
+        const pdfName = `WoodERP_Rapor_${tip}_${new Date().toISOString().slice(0, 10)}.pdf`;
+        if (format === 'excel') indirExcelJS(url, btn);
+        else indirPDFJS(url, btn, pdfName);
     }
 
-    async function indirPDFJS(url, btn) {
-        let originalHtml = '';
+    async function indirPDFJS(url, btn, pdfFilename) {
+        const originalHtml = btn ? btn.innerHTML : '';
         if (btn) {
-            originalHtml = btn.innerHTML;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>PDF Hazırlanıyor...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Hazırlanıyor...';
             btn.disabled = true;
         }
-
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error("Sunucu hatası: " + response.status);
-            
             const html = await response.text();
             const container = document.getElementById('pdf-render-area');
             container.innerHTML = html;
-            
-            // Raporun içindeki ana tablo kapsayıcısını bul
             const element = container.querySelector('#rapor-pdf-container') || container;
-
-            var opt = {
+            await html2pdf().set({
                 margin: 0.5,
-                filename: 'WoodERP_Rapor.pdf',
+                filename: pdfFilename || 'WoodERP_Rapor.pdf',
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 3 },
                 jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' },
                 pagebreak: { mode: ['css', 'legacy'] }
-            };
-
-            await html2pdf().set(opt).from(element).save();
-            
-            // Temizlik
+            }).from(element).save();
             container.innerHTML = '';
         } catch (error) {
-            console.error('Hata:', error);
-            alert("PDF oluşturulurken bir hata meydana geldi. Lütfen tekrar deneyin.");
+            durumGoster("danger", "PDF oluşturulurken bir hata meydana geldi.");
         } finally {
             if (btn) {
                 btn.innerHTML = originalHtml;
@@ -394,23 +373,20 @@
     }
 
     async function indirExcelJS(url, btn) {
-        let originalHtml = '';
+        const originalHtml = btn ? btn.innerHTML : '';
         if (btn) {
-            originalHtml = btn.innerHTML;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Hazırlanıyor...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Hazırlanıyor...';
             btn.disabled = true;
         }
-
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error("Sunucu hatası: " + response.status);
-            
             const result = await response.json();
             const data = result.data;
             const fileName = result.filename || "Rapor.xlsx";
 
             if (!data || data.length === 0) {
-                alert("Seçili kriterlere uygun veri bulunamadı.");
+                durumGoster("info", "Seçili kriterlere uygun sevkiyat kaydı bulunamadı.");
                 return;
             }
 
@@ -418,8 +394,6 @@
             const worksheet = workbook.addWorksheet('Sevkiyat Raporu', {
                 views: [{ state: 'frozen', ySplit: 1 }]
             });
-
-            // Sütun Tanımları ve Başlıklar
             const columns = [
                 { header: "Fiş No", key: "Fiş No" },
                 { header: "Tarih", key: "Tarih" },
@@ -435,79 +409,38 @@
                 { header: "Toplam Tutar", key: "Toplam Tutar" }
             ];
             worksheet.columns = columns;
-
-            // Verileri Ekle
             worksheet.addRows(data);
 
-            // Başlık Satırı Stilize Etme
             const headerRow = worksheet.getRow(1);
             headerRow.height = 25;
             headerRow.eachCell((cell) => {
-                cell.fill = {
-                    type: 'pattern',
-                    pattern: 'solid',
-                    fgColor: { argb: 'FF1B5E20' }
-                };
-                cell.font = {
-                    bold: true,
-                    color: { argb: 'FFFFFFFF' },
-                    size: 11
-                };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
+                cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
                 cell.alignment = { vertical: 'middle', horizontal: 'center' };
-                cell.border = {
-                    top: { style: 'thin' },
-                    left: { style: 'thin' },
-                    bottom: { style: 'thin' },
-                    right: { style: 'thin' }
-                };
             });
 
-            // Veri Satırlarını Stilize Etme (Zebra ve Kenarlık)
             worksheet.eachRow((row, rowNumber) => {
                 if (rowNumber > 1) {
-                    const isEven = rowNumber % 2 === 0;
                     row.eachCell((cell) => {
-                        if (isEven) {
-                            cell.fill = {
-                                type: 'pattern',
-                                pattern: 'solid',
-                                fgColor: { argb: 'FFF5F5F0' }
-                            };
+                        if (rowNumber % 2 === 0) {
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F5F0' } };
                         }
                         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-                        cell.border = {
-                            top: { style: 'thin', color: { argb: 'FFDDDDDD' } },
-                            left: { style: 'thin', color: { argb: 'FFDDDDDD' } },
-                            bottom: { style: 'thin', color: { argb: 'FFDDDDDD' } },
-                            right: { style: 'thin', color: { argb: 'FFDDDDDD' } }
-                        };
-                        // Sayısal değerleri formatla
-                        if (typeof cell.value === 'number') {
-                            cell.numFmt = '#,##0.00';
-                        }
+                        if (typeof cell.value === 'number') cell.numFmt = '#,##0.00';
                     });
                 }
             });
 
-            // Filtreleme Ekle
-            worksheet.autoFilter = {
-                from: { row: 1, column: 1 },
-                to: { row: 1, column: columns.length }
-            };
-
-            // Otomatik Sütun Genişliği Hesaplama
+            worksheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
             worksheet.columns.forEach(column => {
                 let maxLength = column.header.length + 5;
                 column.eachCell({ includeEmpty: true }, cell => {
-                    const columnLength = cell.value ? cell.value.toString().length + 2 : 10;
-                    if (columnLength > maxLength) {
-                        maxLength = columnLength;
-                    }
+                    const len = cell.value ? cell.value.toString().length + 2 : 10;
+                    if (len > maxLength) maxLength = len;
                 });
                 column.width = Math.min(maxLength, 40);
             });
 
-            // Dosyayı Oluştur ve İndir
             const buffer = await workbook.xlsx.writeBuffer();
             const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
             const downloadUrl = window.URL.createObjectURL(blob);
@@ -518,10 +451,8 @@
             a.click();
             document.body.removeChild(a);
             window.URL.revokeObjectURL(downloadUrl);
-
         } catch (error) {
-            console.error('Hata:', error);
-            alert("Excel dosyası oluşturulurken bir hata meydana geldi. Lütfen tekrar deneyin.");
+            durumGoster("danger", "Excel dosyası oluşturulurken bir hata meydana geldi.");
         } finally {
             if (btn) {
                 btn.innerHTML = originalHtml;
@@ -531,39 +462,28 @@
     }
 
     function haftalariGuncelle() {
-        const yil = parseInt(document.getElementById("select-hafta-yil").value);
-        const ay = parseInt(document.getElementById("select-hafta-ay").value);
+        const yil = parseInt(document.getElementById("select-hafta-yil").value, 10);
+        const ay = parseInt(document.getElementById("select-hafta-ay").value, 10);
         const select = document.getElementById("select-hafta-no");
         select.innerHTML = "";
 
-        const ayin1i = new Date(yil, ay - 1, 1);
-        const gun = ayin1i.getDay(); 
-        let ilkPazartesiOffset = (gun === 0) ? 1 : (gun === 1) ? 0 : (8 - gun);
-        let ilkPazartesi = new Date(yil, ay - 1, 1 + ilkPazartesiOffset);
+        const ayinIlkGunu = new Date(yil, ay - 1, 1);
         const sonGun = new Date(yil, ay, 0).getDate();
+        const ilkGunHaftaIci = ayinIlkGunu.getDay(); // 0=Pazar .. 6=Cumartesi
+        const ilkPazaraKadar = ilkGunHaftaIci === 0 ? 0 : 7 - ilkGunHaftaIci;
 
         let haftaNo = 1;
-        let tarih = new Date(ilkPazartesi);
+        let bas = 1;
+        let bit = Math.min(1 + ilkPazaraKadar, sonGun);
 
-        while (tarih.getMonth() === ay - 1) {
-            const pazartesiGun = tarih.getDate();
-            const pazarGun = Math.min(pazartesiGun + 6, sonGun);
-            const etiket = `${haftaNo}. Hafta (${pazartesiGun} ${TURKCE_AYLAR[ay]} – ${pazarGun} ${TURKCE_AYLAR[ay]})`;
-
+        while (bas <= sonGun) {
             const opt = document.createElement("option");
             opt.value = haftaNo;
-            opt.textContent = etiket;
+            opt.textContent = `${haftaNo}. Hafta (${bas} ${TURKCE_AYLAR[ay]} - ${bit} ${TURKCE_AYLAR[ay]})`;
             select.appendChild(opt);
-
             haftaNo++;
-            tarih.setDate(tarih.getDate() + 7);
-        }
-
-        if (select.options.length === 0) {
-            const opt = document.createElement("option");
-            opt.value = "1";
-            opt.textContent = "Bu ayda pazartesi yok";
-            select.appendChild(opt);
+            bas = bit + 1;
+            bit = Math.min(bas + 6, sonGun);
         }
     }
 

@@ -1,0 +1,26 @@
+{% extends "layouts/base.html" %}
+{% block title %}Sayfa Bulunamadı (404) – WoodERP{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-7 col-lg-5">
+        <div class="card border-0 shadow-sm text-center p-4 p-md-5 rounded-4">
+            <div class="mb-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-ma-light text-ma-primary" style="width: 72px; height: 72px;">
+                    <i class="bi bi-signpost-split fs-1" aria-hidden="true"></i>
+                </span>
+            </div>
+            <h1 class="h2 fw-bold text-ma-dark mb-2">Sayfa Bulunamadı</h1>
+            <p class="text-muted mb-4">Aradığınız sayfa taşınmış, silinmiş veya hiç var olmamış olabilir.</p>
+            <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <a href="{{ url_for('main.index') }}" class="btn btn-ma-primary px-4">
+                    <i class="bi bi-house-door me-1" aria-hidden="true"></i> Ana Sayfaya Dön
+                </a>
+                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-outline-secondary px-4">
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Fiş Listesi
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

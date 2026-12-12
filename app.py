@@ -8,7 +8,7 @@ import subprocess
 #  Bu dosya hem PythonAnywhere (WSGI import) hem de local geliştirme
 #  (python app.py) için çalışır.
 #
-#  PythonAnywhere wsgi.py dosyası bu dosyadan "app" nesnesini import eder.
+#  wsgi.py doğrudan app.create_app() fonksiyonunu çağırarak WSGI uygulamasını başlatır.
 #  Local'de doğrudan çalıştırıldığında otomatik venv algılama yapar.
 # ---------------------------------------------------------------------------
 
@@ -68,13 +68,17 @@ if __name__ == "__main__":
                     print(f"[-] Tablolar olusturuldu ancak migration damgasi (stamp) atilamadi: {e}")
         # --------------------------
 
+        host = os.environ.get("FLASK_HOST", "127.0.0.1")
+        port = int(os.environ.get("FLASK_PORT", 5000))
+        debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+
         print("\n" + "=" * 50)
         print("   WoodERP - Modern Kereste Yonetim Sistemi")
         print("=" * 50)
-        print(f"[+] Adres: http://localhost:5000")
+        print(f"[+] Adres: http://{host}:{port}")
         print("[!] Durdurmak icin: CTRL+C\n")
 
-        app.run(debug=True, host="0.0.0.0", port=5000)
+        app.run(debug=debug, host=host, port=port)
 
     except ImportError as e:
         print(f"\n[HATA] Eksik kutuphane: {e}")

@@ -5,11 +5,13 @@
     #fis-pdf-container .header h1 { color: #1B5E20; margin: 0 0 5px 0; font-size: 24px; }
     #fis-pdf-container .header h3 { margin: 0; font-size: 14px; font-weight: normal; }
     #fis-pdf-container .info-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-    #fis-pdf-container .info-table td { padding: 8px; border: 1px solid #ddd; }
+    #fis-pdf-container .info-table td { padding: 8px; border: 1px solid #ddd; overflow-wrap: anywhere; }
     #fis-pdf-container .info-label { font-weight: bold; background-color: #f9f9f9; width: 30%; }
     #fis-pdf-container .items-table { width: 100%; border-collapse: collapse; }
+    #fis-pdf-container .items-table thead { display: table-header-group; }
+    #fis-pdf-container .items-table tr { break-inside: avoid; page-break-inside: avoid; }
     #fis-pdf-container .items-table th { background-color: #1B5E20; color: white; padding: 10px; text-align: center; border: 1px solid #1B5E20; }
-    #fis-pdf-container .items-table td { padding: 8px; border: 1px solid #ddd; text-align: center; }
+    #fis-pdf-container .items-table td { padding: 8px; border: 1px solid #ddd; text-align: center; overflow-wrap: anywhere; }
     #fis-pdf-container .zebra-row { background-color: #F5F5F0; }
     #fis-pdf-container .footer { margin-top: 30px; text-align: right; font-style: italic; font-size: 10px; color: #666; }
 </style>
@@ -50,10 +52,10 @@
             <tr {% if loop.index0 % 2 == 1 %}class="zebra-row"{% endif %}>
                 <td>{{ d.agac_cinsi }}</td>
                 <td>{{ d.cap }}</td>
-                <td>{{ d.miktar }}</td>
+                <td>{{ "%.2f"|format(d.miktar) }}</td>
                 <td>{{ d.birim }}</td>
-                <td>{{ d.birim_fiyat }} ₺</td>
-                <td>{{ d.toplam_tutar }} ₺</td>
+                <td>{{ "%.2f"|format(d.birim_fiyat) }} ₺</td>
+                <td>{{ "%.2f"|format(d.toplam_tutar) }} ₺</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -66,6 +68,6 @@
     </table>
 
     <div class="footer">
-        Oluşturma Tarihi: {{ datetime.now().strftime('%d.%m.%Y %H:%M') }}
+        Oluşturma Tarihi: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
     </div>
 </div>

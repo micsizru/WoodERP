@@ -1,25 +1,29 @@
 {% extends "layouts/base.html" %}
+{% block title %}Fiş Detayı #{{ fis.id }} – WoodERP{% endblock %}
 
 {% block content %}
-<!-- ─── Page Header ─── -->
 <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <h2><i class="bi bi-receipt me-2"></i>Fiş Detayı #{{ fis.id }}</h2>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-outline">
-            <i class="bi bi-arrow-left me-1"></i> Geri
+    <h1 class="h2">
+        <i class="bi bi-receipt me-2" aria-hidden="true"></i>Fiş Detayı #{{ fis.id }}
+        {% if not fis.aktif_mi %}
+        <span class="badge bg-secondary ms-2 fs-6">Arşivlendi</span>
+        {% endif %}
+    </h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('fis.fisleri_goruntule', arsiv=0 if fis.aktif_mi else 1) }}" class="btn btn-ma-outline">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Geri
         </a>
         <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-ma-info-subtle">
-            <i class="bi bi-pencil-square me-1"></i> Düzenle
+            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Düzenle
         </a>
         <button type="button" class="btn btn-ma-danger" data-bs-toggle="modal" data-bs-target="#silModal">
-            <i class="bi bi-trash3-fill me-1"></i> Sil
+            <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i> Arşivle / Sil
         </button>
     </div>
 </div>
 
-<!-- ─── Fiş Üst Bilgileri ─── -->
 <div class="form-section">
-    <div class="form-section-title"><i class="bi bi-truck me-2"></i>Kamyon / Fiş Bilgileri</div>
+    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>Kamyon / Fiş Bilgileri</h2>
     <div class="detail-grid">
         <div class="detail-item">
             <div class="detail-label">Tarih</div>
@@ -54,20 +58,20 @@
     </div>
 </div>
 
-<!-- ─── Kalem Detayları ─── -->
 <div class="form-section">
-    <div class="form-section-title"><i class="bi bi-list-check me-2"></i>Sevk Edilen Odun Cinsi (Satır {{ fis.detaylar|length }})</div>
+    <h2 class="form-section-title h5"><i class="bi bi-list-check me-2" aria-hidden="true"></i>Sevk Edilen Odun Cinsi (Satır {{ fis.detaylar|length }})</h2>
+    {% if fis.detaylar %}
     <div class="table-responsive">
         <table class="table table-ma table-hover mb-0">
             <thead>
                 <tr>
-                    <th>#</th>
-                    <th>Ağaç Cinsi</th>
-                    <th>Çap</th>
-                    <th>Miktar</th>
-                    <th>Birim</th>
-                    <th>Birim Fiyat</th>
-                    <th>Toplam Tutar</th>
+                    <th scope="col">#</th>
+                    <th scope="col">Ağaç Cinsi</th>
+                    <th scope="col">Çap</th>
+                    <th scope="col">Miktar</th>
+                    <th scope="col">Birim</th>
+                    <th scope="col">Birim Fiyat</th>
+                    <th scope="col">Toplam Tutar</th>
                 </tr>
             </thead>
             <tbody>
@@ -91,32 +95,52 @@
             </tfoot>
         </table>
     </div>
+    {% else %}
+    <div class="text-muted text-center py-4">Bu fişe ait kalem bulunmuyor.</div>
+    {% endif %}
 </div>
 
-<!-- ─── Silme Onay Modal ─── -->
 <div class="modal fade" id="silModal" tabindex="-1" aria-labelledby="silModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:16px; border:none; overflow:hidden;">
             <div class="modal-header" style="background:var(--ma-danger); color:#fff; border:none;">
-                <h5 class="modal-title fw-bold" id="silModalLabel">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Silme Onayı
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h3 class="modal-title h5 fw-bold" id="silModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>Fiş İşlemi (#{{ fis.id }})
+                </h3>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
             <div class="modal-body py-4 text-center">
-                <div style="font-size:2.5rem; margin-bottom:0.75rem;">🗑️</div>
-                <p class="mb-1 fs-6">
-                    <strong>#{{ fis.id }}</strong> numaralı fişi ve tüm satırları silmek istediğinize emin misiniz?
+                <p class="mb-2 fs-6">
+                    <strong>#{{ fis.id }}</strong> numaralı fiş için yapmak istediğiniz işlemi seçin:
                 </p>
-                <p class="text-muted small mb-0">Bu işlem geri alınamaz.</p>
+                <p class="text-muted small mb-0">
+                    <strong>Arşivle:</strong> Fişi listeden gizler; stok ve bildirim geçmişine dokunmaz.<br>
+                    <strong>Kalıcı Sil:</strong> Fişi siler ve onaylanmış stok düşümlerini geri iade eder.
+                </p>
             </div>
-            <div class="modal-footer border-0 justify-content-center gap-2 pb-4">
-                <button type="button" class="btn btn-ma-outline px-4" data-bs-dismiss="modal">
-                    <i class="bi bi-x-lg me-1"></i>İptal
-                </button>
-                <a href="{{ url_for('fis.fis_sil', fis_id=fis.id) }}" class="btn btn-ma-danger px-4">
-                    <i class="bi bi-trash3-fill me-1"></i>Evet, Sil
-                </a>
+            <div class="modal-footer border-0 justify-content-center flex-wrap gap-2 pb-4">
+                <button type="button" class="btn btn-ma-outline px-3" data-bs-dismiss="modal">Vazgeç</button>
+                {% if fis.aktif_mi %}
+                <form method="POST" action="{{ url_for('fis.fis_arsivle', fis_id=fis.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary px-3">
+                        <i class="bi bi-archive-fill me-1" aria-hidden="true"></i>Arşivle
+                    </button>
+                </form>
+                {% else %}
+                <form method="POST" action="{{ url_for('fis.fis_geri_yukle', fis_id=fis.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-success px-3">
+                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Geri Yükle
+                    </button>
+                </form>
+                {% endif %}
+                <form method="POST" action="{{ url_for('fis.fis_sil', fis_id=fis.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-ma-danger px-3">
+                        <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i>Kalıcı Sil &amp; Stoğu Geri Al
+                    </button>
+                </form>
             </div>
         </div>
     </div>

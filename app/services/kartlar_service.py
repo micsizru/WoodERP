@@ -1,113 +1,135 @@
 from datetime import timedelta
+from sqlalchemy import case, func
+from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
 from app.models import Cari, Fabrika, Fis, FisDetayi
-from app.utils import istanbul_simdi, yeni_firma_kodu_uret
+from app.utils import istanbul_today, yeni_firma_kodu_uret
+
+
+def _resolve_model(tur: str):
+    if tur == "cari":
+        return Cari
+    if tur == "fabrika":
+        return Fabrika
+    raise ValidationError("Geçersiz kart türü. 'cari' veya 'fabrika' olmalıdır.")
+
 
 class KartlarService:
     @staticmethod
-    def get_hacim(firma_adi, firma_kodu, tip='cari'):
+    def get_all_hacimler(tip: str = "cari") -> dict:
         """
-        Bir firmanın (Cari veya Fabrika) toplam işlem hacmini hesaplar.
-        Tüm zamanlar, bu ay ve son 30 gün verilerini döner.
+        Tüm aktif Cari veya Fabrika kartlarının işlem hacimlerini tek bir gruplu sorguda hesaplar (N+1 önleme).
+        Arşivlenmiş fişleri ve gelecek tarihli fişleri bugünün ötesine saymaz.
         """
-        now = istanbul_simdi()
-        # Zaman aralıklarını belirle (Ayın başı ve 30 gün öncesi)
-        bu_ay_baslangic = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        son_30_gun_baslangic = (now - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+        if tip not in ("cari", "fabrika"):
+            raise ValidationError("Geçersiz hacim tipi.")
 
-        # Veritabanında fiş detayları üzerinden toplam tutarı sorgula
-        sorgu_base = db.session.query(db.func.sum(FisDetayi.toplam_tutar)).join(Fis)
-        
-        # Filtreleme: Cari mi yoksa Fabrika mı sorgulanıyor?
-        if tip == 'cari':
-            sorgu_base = sorgu_base.filter(Fis.cari_kodu == firma_kodu)
-        else:
-            sorgu_base = sorgu_base.filter(Fis.fabrika_kodu == firma_kodu)
-        
-        # Farklı zaman dilimleri için sonuçları al (Hic veri yoksa 0.0 döner)
-        tum_zamanlar = sorgu_base.scalar() or 0.0
-        bu_ay = sorgu_base.filter(Fis.tarih >= bu_ay_baslangic.date()).scalar() or 0.0
-        son_30 = sorgu_base.filter(Fis.tarih >= son_30_gun_baslangic.date()).scalar() or 0.0
-        
-        # Sonuçları yuvarlayarak bir sözlük (dictionary) yapısında döndür
+        bugun = istanbul_today()
+        bu_ay_baslangic = bugun.replace(day=1)
+        son_30_gun_baslangic = bugun - timedelta(days=30)
+
+        kod_kolonu = Fis.cari_kodu if tip == "cari" else Fis.fabrika_kodu
+
+        satirlar = (
+            db.session.query(
+                kod_kolonu.label("kod"),
+                func.coalesce(func.sum(FisDetayi.toplam_tutar), 0.0).label("tum"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (db.and_(Fis.tarih >= bu_ay_baslangic, Fis.tarih <= bugun), FisDetayi.toplam_tutar),
+                            else_=0.0,
+                        )
+                    ),
+                    0.0,
+                ).label("bu_ay"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (db.and_(Fis.tarih >= son_30_gun_baslangic, Fis.tarih <= bugun), FisDetayi.toplam_tutar),
+                            else_=0.0,
+                        )
+                    ),
+                    0.0,
+                ).label("son_30"),
+            )
+            .join(Fis, Fis.id == FisDetayi.fis_id)
+            .filter(Fis.aktif_mi.is_(True), kod_kolonu.isnot(None))
+            .group_by(kod_kolonu)
+            .all()
+        )
+
         return {
-            'tum': round(tum_zamanlar, 2),
-            'bu_ay': round(bu_ay, 2),
-            'son_30': round(son_30, 2)
+            s.kod: {
+                "tum": round(float(s.tum or 0.0), 2),
+                "bu_ay": round(float(s.bu_ay or 0.0), 2),
+                "son_30": round(float(s.son_30 or 0.0), 2),
+            }
+            for s in satirlar
         }
 
     @staticmethod
-    def add_kart(tur, data):
-        """
-        Yeni bir Cari veya Fabrika kaydı oluşturur.
-        """
-        # Gelen türe göre hangi veritabanı tablosunu kullanacağımızı seçiyoruz
-        Model = Cari if tur == 'cari' else Fabrika
-        
-        firma_adi = data.get("firma_adi", "").strip()
+    def add_kart(tur: str, data) -> str:
+        Model = _resolve_model(tur)
+
+        firma_adi = (data.get("firma_adi") or "").strip()
         if not firma_adi:
-            raise ValueError("Firma adı zorunludur.")
-            
-        # Aynı isimde aktif bir kayıt var mı kontrol et (Mükerrer kaydı önle)
+            raise ValidationError("Firma adı zorunludur.")
+
         mevcut = Model.query.filter_by(firma_adi=firma_adi, aktif_mi=True).first()
         if mevcut:
-            raise ValueError(f"Bu firma adı zaten mevcut: {firma_adi}")
-            
-        # utils.py içindeki fonksiyonu kullanarak sıradaki firma kodunu üret (örn: CAR-001)
+            raise ValidationError(f"Bu firma adı zaten mevcut: {firma_adi}")
+
         yeni_kod = yeni_firma_kodu_uret(tur, Cari, Fabrika)
-        
-        # Yeni nesneyi oluştur
+
         yeni_kart = Model(
             firma_kodu=yeni_kod,
             firma_adi=firma_adi,
-            vergi_dairesi=data.get("vergi_dairesi", "").strip(),
-            vergi_numarasi=data.get("vergi_numarasi", "").strip(),
-            firma_adres=data.get("firma_adres", "").strip(),
-            e_posta=data.get("e_posta", "").strip(),
-            telefon_no=data.get("telefon_no", "").strip()
+            vergi_dairesi=(data.get("vergi_dairesi") or "").strip(),
+            vergi_numarasi=(data.get("vergi_numarasi") or "").strip(),
+            firma_adres=(data.get("firma_adres") or "").strip(),
+            e_posta=(data.get("e_posta") or "").strip(),
+            telefon_no=(data.get("telefon_no") or "").strip(),
+            aktif_mi=True,
         )
-        
-        # Veritabanına ekle ve işlemleri onayla (commit)
         db.session.add(yeni_kart)
         db.session.commit()
         return yeni_kod
 
     @staticmethod
-    def edit_kart(tur, firma_kodu, data):
-        """
-        Mevcut bir kaydın bilgilerini günceller.
-        """
-        Model = Cari if tur == 'cari' else Fabrika
-        # Kaydı bul, yoksa 404 hatası fırlat
-        kart = Model.query.get_or_404(firma_kodu)
-        
-        yeni_ad = data.get("firma_adi", "").strip()
+    def edit_kart(tur: str, firma_kodu: str, data):
+        Model = _resolve_model(tur)
+        kart = db.session.get(Model, firma_kodu)
+        if not kart:
+            raise EntityNotFoundError("Kart bulunamadı.")
+
+        yeni_ad = (data.get("firma_adi") or "").strip()
         if not yeni_ad:
-            raise ValueError("Firma adı zorunludur.")
-            
-        # İsim değiştiyse, yeni ismin başka birinde olup olmadığını kontrol et
-        mevcut = Model.query.filter(Model.firma_adi == yeni_ad, Model.firma_kodu != firma_kodu, Model.aktif_mi == True).first()
+            raise ValidationError("Firma adı zorunludur.")
+
+        mevcut = Model.query.filter(
+            Model.firma_adi == yeni_ad,
+            Model.firma_kodu != firma_kodu,
+            Model.aktif_mi.is_(True),
+        ).first()
         if mevcut:
-            raise ValueError(f"Bu firma adı başka bir kayıtta kullanılıyor: {yeni_ad}")
-            
-        # Bilgileri güncelle
+            raise ValidationError(f"Bu firma adı başka bir kayıtta kullanılıyor: {yeni_ad}")
+
         kart.firma_adi = yeni_ad
-        kart.vergi_dairesi = data.get("vergi_dairesi", "").strip()
-        kart.vergi_numarasi = data.get("vergi_numarasi", "").strip()
-        kart.firma_adres = data.get("firma_adres", "").strip()
-        kart.e_posta = data.get("e_posta", "").strip()
-        kart.telefon_no = data.get("telefon_no", "").strip()
-        
+        kart.vergi_dairesi = (data.get("vergi_dairesi") or "").strip()
+        kart.vergi_numarasi = (data.get("vergi_numarasi") or "").strip()
+        kart.firma_adres = (data.get("firma_adres") or "").strip()
+        kart.e_posta = (data.get("e_posta") or "").strip()
+        kart.telefon_no = (data.get("telefon_no") or "").strip()
+
         db.session.commit()
         return kart
 
     @staticmethod
-    def delete_kart(tur, firma_kodu):
-        """
-        Kaydı silmez, sadece 'aktif_mi' bayrağını indirir.
-        Böylece geçmişe dönük veriler (fişler vs.) bozulmaz.
-        """
-        Model = Cari if tur == 'cari' else Fabrika
-        kart = Model.query.get_or_404(firma_kodu)
-        kart.aktif_mi = False  # Soft Delete (Yumuşak Silme)
+    def delete_kart(tur: str, firma_kodu: str):
+        Model = _resolve_model(tur)
+        kart = db.session.get(Model, firma_kodu)
+        if not kart:
+            raise EntityNotFoundError("Kart bulunamadı.")
+        kart.aktif_mi = False
         db.session.commit()

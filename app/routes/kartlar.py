@@ -1,70 +1,78 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-
+import logging
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy.exc import SQLAlchemyError
+from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
 from app.models import Cari, Fabrika
 from app.services.kartlar_service import KartlarService
 
-kartlar_bp = Blueprint('kartlar', __name__)
+kartlar_bp = Blueprint("kartlar", __name__)
+
 
 @kartlar_bp.route("/kartlar")
 def kartlar():
-    """
-    Tüm Cari ve Fabrika kartlarını listeleyen sayfa (GET isteği ile çalışır).
-    """
-    # Veritabanından sadece aktif olan Carileri kod sırasına göre getir
+    """Tüm aktif Cari ve Fabrika kartlarını ve toplu hesaplanan işlem hacimlerini listeler."""
     cariler = Cari.query.filter_by(aktif_mi=True).order_by(Cari.firma_kodu).all()
-    cariler_data = []
-    for c in cariler:
-        # Her cari için işlem hacmi (toplam tutar) bilgilerini hesapla
-        c.hacim = KartlarService.get_hacim(c.firma_adi, c.firma_kodu, 'cari')
-        cariler_data.append(c)
-
-    # Veritabanından sadece aktif olan Fabrikaları kod sırasına göre getir
     fabrikalar = Fabrika.query.filter_by(aktif_mi=True).order_by(Fabrika.firma_kodu).all()
-    fabrikalar_data = []
-    for f in fabrikalar:
-        # Her fabrika için işlem hacmi bilgilerini hesapla
-        f.hacim = KartlarService.get_hacim(f.firma_adi, f.firma_kodu, 'fabrika')
-        fabrikalar_data.append(f)
 
-    # index.html şablonuna bu verileri göndererek ekranda gösterilmesini sağla
-    return render_template("kartlar/index.html", cariler=cariler_data, fabrikalar=fabrikalar_data)
+    cari_hacimler = KartlarService.get_all_hacimler("cari")
+    fabrika_hacimler = KartlarService.get_all_hacimler("fabrika")
+
+    return render_template(
+        "kartlar/index.html",
+        cariler=cariler,
+        fabrikalar=fabrikalar,
+        cari_hacimler=cari_hacimler,
+        fabrika_hacimler=fabrika_hacimler,
+    )
+
 
 @kartlar_bp.route("/kart_ekle/<tur>", methods=["POST"])
 def kart_ekle(tur):
-    """
-    Yeni bir Cari veya Fabrika kartı eklemek için kullanılan fonksiyon (Sadece POST kabul eder).
-    """
     try:
-        # KartlarService üzerinden ekleme işlemini yap. request.form formdaki verileri taşır.
         yeni_kod = KartlarService.add_kart(tur, request.form)
-        # İşlem başarılıysa yeşil (success) bir bildirim göster
-        flash(f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla eklendi. (Kod: {yeni_kod})", "success")
-    except ValueError as e:
-        # Eğer bir kural ihlali varsa (örn: isim boşsa) hata mesajını kırmızı (danger) göster
+        flash(
+            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla eklendi. (Kod: {yeni_kod})",
+            "success",
+        )
+    except ValidationError as e:
         flash(str(e), "danger")
-    # İşlem sonunda listeleme sayfasına geri dön
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.error("Kart ekleme DB hatası (%s):", tur, exc_info=True)
+        flash("Kart eklenirken veritabanı hatası oluştu.", "danger")
     return redirect(url_for("kartlar.kartlar"))
+
 
 @kartlar_bp.route("/kart_duzenle/<tur>/<firma_kodu>", methods=["POST"])
 def kart_duzenle(tur, firma_kodu):
-    """
-    Mevcut bir kartın bilgilerini günceller (POST).
-    """
     try:
-        # İlgili kartı veritabanında bul ve yeni verilerle güncelle
         KartlarService.edit_kart(tur, firma_kodu, request.form)
-        flash(f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla güncellendi.", "success")
-    except ValueError as e:
+        flash(
+            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla güncellendi.",
+            "success",
+        )
+    except (ValidationError, EntityNotFoundError) as e:
         flash(str(e), "danger")
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.error("Kart güncelleme DB hatası (%s/%s):", tur, firma_kodu, exc_info=True)
+        flash("Kart güncellenirken veritabanı hatası oluştu.", "danger")
     return redirect(url_for("kartlar.kartlar"))
+
 
 @kartlar_bp.route("/kart_sil/<tur>/<firma_kodu>", methods=["POST"])
 def kart_sil(tur, firma_kodu):
-    """
-    Bir kartı silmek yerine 'aktif_mi' durumunu False yapar (Soft Delete).
-    """
-    # Veritabanından fiziksel olarak silmek yerine, aktiflik durumunu kapatıyoruz
-    KartlarService.delete_kart(tur, firma_kodu)
-    flash(f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla silindi.", "success")
+    try:
+        KartlarService.delete_kart(tur, firma_kodu)
+        flash(
+            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla silindi.",
+            "success",
+        )
+    except (ValidationError, EntityNotFoundError) as e:
+        flash(str(e), "danger")
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.error("Kart silme DB hatası (%s/%s):", tur, firma_kodu, exc_info=True)
+        flash("Kart silinirken veritabanı hatası oluştu.", "danger")
     return redirect(url_for("kartlar.kartlar"))

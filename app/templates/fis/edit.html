@@ -1,46 +1,46 @@
 {% extends "layouts/base.html" %}
+{% block title %}Fiş Düzenle (#{{ fis.id }}) – WoodERP{% endblock %}
 
 {% block content %}
-<!-- ─── Page Header ─── -->
-<div class="page-header d-flex justify-content-between align-items-center">
-    <h2><i class="bi bi-pencil-square me-2"></i>Fiş Düzenle (#{{ fis.id }})</h2>
+<div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 class="h2"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Fiş Düzenle (#{{ fis.id }})</h1>
     <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-outline">
-        <i class="bi bi-arrow-left me-1"></i> Geri Dön
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Geri Dön
     </a>
 </div>
 
-<!-- ─── Üst Bilgi Formu ─── -->
 <div class="form-section">
-    <div class="form-section-title"><i class="bi bi-truck me-2"></i>Kamyon / Fiş Bilgileri</div>
+    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>Kamyon / Fiş Bilgileri</h2>
     <div class="row g-3">
         <div class="col-md-4">
             <label for="tarih" class="form-label">Tarih</label>
             <input type="date" class="form-control" id="tarih" value="{{ fis.tarih }}" required>
         </div>
         <div class="col-md-4">
-            <label for="sevk_eden_cari" class="form-label">Sevk Eden Cari</label>
+            <label for="sevk_eden_cari_select" class="form-label">Sevk Eden Cari</label>
             {% set ns = namespace(cari_tanimli=false, fabrika_tanimli=false) %}
             {% for c in cariler %}
                 {% if c.firma_kodu == fis.cari_kodu %}{% set ns.cari_tanimli = true %}{% endif %}
             {% endfor %}
-            <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari')" required>
+            <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari'); fetchMevcutStok();" required>
                 <option value="" disabled>Cari seçin...</option>
                 {% for c in cariler %}
                 <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}" {% if c.firma_kodu == fis.cari_kodu %}selected{% endif %}>{{ c.firma_adi }}</option>
                 {% endfor %}
                 <option value="other" {% if not ns.cari_tanimli %}selected{% endif %}>-- Diğer / Manuel Giriş --</option>
             </select>
-            <input type="text" class="form-control mt-2 shadow-sm border-primary" id="sevk_eden_cari_manual"
-                placeholder="Manuel firma adı girin..." 
-                style="display:{% if not ns.cari_tanimli %}block{% else %}none{% endif %};" 
-                value="{% if not ns.cari_tanimli %}{{ fis.sevk_eden_cari }}{% endif %}">
+            <label for="sevk_eden_cari_manual" class="visually-hidden">Manuel cari firma adı</label>
+            <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_eden_cari_manual"
+                   placeholder="Manuel firma adı girin..."
+                   style="display:{% if not ns.cari_tanimli %}block{% else %}none{% endif %};"
+                   value="{% if not ns.cari_tanimli %}{{ fis.sevk_eden_cari }}{% endif %}">
         </div>
         <div class="col-md-4">
             <label for="plaka_no" class="form-label">Plaka No</label>
-            <input type="text" class="form-control" id="plaka_no" value="{{ fis.plaka_no }}" placeholder="34 ABC 123" required>
+            <input type="text" class="form-control" id="plaka_no" value="{{ fis.plaka_no }}" placeholder="78 YN 412" required>
         </div>
         <div class="col-md-6">
-            <label for="sevk_yeri_fabrika" class="form-label">Sevk Yeri / Fabrika</label>
+            <label for="sevk_yeri_fabrika_select" class="form-label">Sevk Yeri / Fabrika</label>
             {% for f in fabrikalar %}
                 {% if f.firma_kodu == fis.fabrika_kodu %}{% set ns.fabrika_tanimli = true %}{% endif %}
             {% endfor %}
@@ -51,10 +51,11 @@
                 {% endfor %}
                 <option value="other" {% if not ns.fabrika_tanimli %}selected{% endif %}>-- Diğer / Manuel Giriş --</option>
             </select>
-            <input type="text" class="form-control mt-2 shadow-sm border-info" id="sevk_yeri_fabrika_manual"
-                placeholder="Manuel fabrika adı girin..." 
-                style="display:{% if not ns.fabrika_tanimli %}block{% else %}none{% endif %};" 
-                value="{% if not ns.fabrika_tanimli %}{{ fis.sevk_yeri_fabrika }}{% endif %}">
+            <label for="sevk_yeri_fabrika_manual" class="visually-hidden">Manuel fabrika adı</label>
+            <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_yeri_fabrika_manual"
+                   placeholder="Manuel fabrika adı girin..."
+                   style="display:{% if not ns.fabrika_tanimli %}block{% else %}none{% endif %};"
+                   value="{% if not ns.fabrika_tanimli %}{{ fis.sevk_yeri_fabrika }}{% endif %}">
         </div>
         <div class="col-md-6">
             <label for="sevk_yeri_fis_no" class="form-label">Sevk Yeri Fiş No</label>
@@ -63,36 +64,31 @@
     </div>
 </div>
 
-<!-- ─── Detay Satırları ─── -->
 <div class="form-section">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div class="form-section-title mb-0 border-0 pb-0"><i class="bi bi-list-check me-2"></i>Sevk Edilen Odun Cinsi</div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="form-section-title h5 mb-0 border-0 pb-0"><i class="bi bi-list-check me-2" aria-hidden="true"></i>Sevk Edilen Odun Cinsi</h2>
         <button type="button" class="btn btn-ma-primary" id="btnKalemEkle" onclick="kalemEkle()">
-            <i class="bi bi-plus-lg me-1"></i> Sevk Edilen Odun Cinsi Ekle
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Odun Cinsi Ekle
         </button>
     </div>
-    <div id="kalemlerContainer">
-        <!-- Dinamik satırlar buraya eklenir -->
-    </div>
+    <div id="kalemlerContainer"></div>
     <div id="kalemUyari" class="text-muted text-center py-3" style="display:none;">
-        <i class="bi bi-info-circle me-1"></i> "Sevk Edilen Odun Cinsi Ekle" butonuna tıklayarak ağaç cinsi ve ölçü satırları ekleyin.
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i> "Odun Cinsi Ekle" butonuna tıklayarak ağaç cinsi ve ölçü satırları ekleyin.
     </div>
 </div>
 
-<!-- ─── Submit ─── -->
 <div class="d-grid gap-2 mb-4">
     <button type="button" class="btn btn-ma-primary btn-lg" id="btnKaydet" onclick="fisKaydet()">
-        <i class="bi bi-check-circle-fill me-1"></i> Değişiklikleri Kaydet
+        <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Değişiklikleri Kaydet
     </button>
 </div>
 
-<!-- ─── Sonuç Modalı ─── -->
-<div class="modal fade" id="sonucModal" tabindex="-1">
+<div class="modal fade" id="sonucModal" tabindex="-1" aria-labelledby="sonucModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:16px; overflow:hidden;">
             <div class="modal-header" id="sonucModalHeader">
-                <h5 class="modal-title" id="sonucModalTitle"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h3 class="modal-title h5" id="sonucModalTitle">İşlem Durumu</h3>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
             <div class="modal-body text-center py-4">
                 <div id="sonucModalIcon" style="font-size:3rem; margin-bottom:0.75rem;"></div>
@@ -100,10 +96,10 @@
             </div>
             <div class="modal-footer justify-content-center" id="sonucModalFooter">
                 <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-accent">
-                    <i class="bi bi-list-ul me-1"></i> Fişlere Git
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Fişlere Git
                 </a>
                 <button type="button" class="btn btn-ma-outline" data-bs-dismiss="modal">
-                    <i class="bi bi-check-circle me-1"></i> Kapat
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Kapat
                 </button>
             </div>
         </div>
@@ -112,231 +108,15 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-    // ─── Dropdown verileri (Jinja'dan) ───
-    const agacCinsleri = JSON.parse('{{ agac_cinsleri | tojson | safe }}');
-    const capler = JSON.parse('{{ capler | tojson | safe }}');
-    const birimler = JSON.parse('{{ birimler | tojson | safe }}');
-    
-    // Jinja ile mevcut detayları JSON olarak aktar
-    const mevcutDetaylar = JSON.parse('{{ detaylar_list | tojson | safe }}');
-
-    let kalemSayaci = 0;
-
-    // ─── Dropdown option builder ───
-    function optionlarOlustur(dizi, secilen) {
-        return dizi.map(item =>
-            `<option value="${item}" ${item === secilen ? 'selected' : ''}>${item}</option>`
-        ).join('');
-    }
-
-    // ─── Kalem Satırı Ekle ───
-    function kalemEkle(varsayilan = null) {
-        kalemSayaci++;
-        const container = document.getElementById('kalemlerContainer');
-        document.getElementById('kalemUyari').style.display = 'none';
-
-        const div = document.createElement('div');
-        div.className = 'kalem-satiri';
-        div.id = `kalem-${kalemSayaci}`;
-        
-        const d_agac = varsayilan ? varsayilan.agac_cinsi : '';
-        const d_cap = varsayilan ? varsayilan.cap : '';
-        const d_miktar = varsayilan ? varsayilan.miktar : '';
-        const d_birim = varsayilan ? varsayilan.birim : '';
-        const d_fiyat = varsayilan ? varsayilan.birim_fiyat : '';
-        const d_stok_disi = varsayilan ? varsayilan.stok_disi : false;
-
-        div.innerHTML = `
-            <span class="kalem-no">Sevk Edilen Odun Cinsi ${kalemSayaci}</span>
-            <button type="button" class="btn-sil-kalem" onclick="kalemSil(${kalemSayaci})">
-                <i class="bi bi-x-lg"></i> Sil
-            </button>
-            <div class="row g-2 mt-1">
-                <div class="col-6 col-md-3">
-                    <label class="form-label">Ağaç Cinsi</label>
-                    <select class="form-select kalem-agac">${optionlarOlustur(agacCinsleri, d_agac)}</select>
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Çap</label>
-                    <select class="form-select kalem-cap">${optionlarOlustur(capler, d_cap)}</select>
-                </div>
-                <div class="col-4 col-md-2">
-                    <label class="form-label">Miktar</label>
-                    <input type="number" class="form-control kalem-miktar" step="0.01" min="0" placeholder="0.00" value="${d_miktar}">
-                </div>
-                <div class="col-4 col-md-2">
-                    <label class="form-label">Birim</label>
-                    <select class="form-select kalem-birim">${optionlarOlustur(birimler, d_birim)}</select>
-                </div>
-                <div class="col-4 col-md-3">
-                    <label class="form-label">Birim Fiyat (₺)</label>
-                    <input type="number" class="form-control kalem-birim-fiyat" step="0.01" min="0" placeholder="0.00" value="${d_fiyat}">
-                </div>
-                <div class="col-12 mt-1">
-                    <div class="form-check form-switch">
-                        <input class="form-check-input kalem-stok-disi" type="checkbox" id="stokDisi-${kalemSayaci}" ${d_stok_disi ? 'checked' : ''}>
-                        <label class="form-check-label text-muted small" for="stokDisi-${kalemSayaci}">
-                            Bu kalemi stok düşümünden muaf tut (Örn: Sadece nakliye bedeli)
-                        </label>
-                    </div>
-                </div>
-            </div>
-        `;
-        container.appendChild(div);
-    }
-
-    // ─── Kalem Satırı Sil ───
-    function kalemSil(no) {
-        const el = document.getElementById(`kalem-${no}`);
-        if (el) el.remove();
-        if (document.querySelectorAll('.kalem-satiri').length === 0) {
-            document.getElementById('kalemUyari').style.display = 'block';
-        }
-    }
-
-    // ─── Manuel Giriş Alanını Aç/Kapat ───
-    function toggleManualInput(id) {
-        const select = document.getElementById(id + '_select');
-        const manual = document.getElementById(id + '_manual');
-        if (select.value === 'other') {
-            manual.style.display = 'block';
-            manual.required = true;
-            manual.focus();
-        } else {
-            manual.style.display = 'none';
-            manual.required = false;
-        }
-    }
-
-    // ─── Modal Göster ───
-    function modalGoster(basarili, mesaj) {
-        const modal = new bootstrap.Modal(document.getElementById('sonucModal'));
-        const header = document.getElementById('sonucModalHeader');
-        const icon = document.getElementById('sonucModalIcon');
-        const title = document.getElementById('sonucModalTitle');
-        const msg = document.getElementById('sonucModalMesaj');
-        const footer = document.getElementById('sonucModalFooter');
-
-        if (basarili) {
-            header.style.background = 'var(--ma-gradient)';
-            header.style.color = '#fff';
-            icon.textContent = '✅';
-            title.textContent = 'Başarılı!';
-        } else {
-            header.style.background = 'var(--ma-danger)';
-            header.style.color = '#fff';
-            icon.textContent = '❌';
-            title.textContent = 'Hata!';
-        }
-        msg.textContent = mesaj;
-        modal.show();
-    }
-
-    // ─── Fiş Kaydet (Güncelleme) ───
-    function fisKaydet() {
-        const tarih = document.getElementById('tarih').value;
-        const plaka = document.getElementById('plaka_no').value.trim();
-        const fisNo = document.getElementById('sevk_yeri_fis_no').value.trim();
-
-        const cariSelect = document.getElementById('sevk_eden_cari_select');
-        const sevkEdenCari = cariSelect.value === 'other'
-            ? document.getElementById('sevk_eden_cari_manual').value.trim()
-            : (cariSelect.options[cariSelect.selectedIndex]?.getAttribute('data-adi') || '');
-
-        const fabrikaSelect = document.getElementById('sevk_yeri_fabrika_select');
-        const fabrika = fabrikaSelect.value === 'other'
-            ? document.getElementById('sevk_yeri_fabrika_manual').value.trim()
-            : (fabrikaSelect.options[fabrikaSelect.selectedIndex]?.getAttribute('data-adi') || '');
-
-        if (!tarih || !sevkEdenCari || !plaka || !fabrika || !fisNo) {
-            modalGoster(false, 'Lütfen tüm kamyon/fiş bilgilerini doldurun.');
-            return;
-        }
-
-        const kalemDivler = document.querySelectorAll('.kalem-satiri');
-        if (kalemDivler.length === 0) {
-            modalGoster(false, 'En az bir sevk edilen odun cinsi satırı eklemelisiniz.');
-            return;
-        }
-
-        const kalemler = [];
-        let gecerli = true;
-
-        kalemDivler.forEach((div) => {
-            const agac = div.querySelector('.kalem-agac').value;
-            const cap = div.querySelector('.kalem-cap').value;
-            const miktar = parseFloat(div.querySelector('.kalem-miktar').value);
-            const birim = div.querySelector('.kalem-birim').value;
-            const birimFiyat = parseFloat(div.querySelector('.kalem-birim-fiyat').value);
-
-            const stokDisi = div.querySelector('.kalem-stok-disi').checked;
-
-            if (isNaN(miktar) || miktar <= 0 || isNaN(birimFiyat) || birimFiyat < 0) {
-                gecerli = false;
-                return;
-            }
-
-            kalemler.push({
-                agac_cinsi: agac,
-                cap: cap,
-                miktar: miktar,
-                birim: birim,
-                birim_fiyat: birimFiyat,
-                stok_disi_birak: stokDisi
-            });
-        });
-
-        if (!gecerli || kalemler.length === 0) {
-            modalGoster(false, 'Lütfen tüm satırlarda miktar ve birim fiyat değerlerini doğru girin.');
-            return;
-        }
-
-        const btnKaydet = document.getElementById('btnKaydet');
-        btnKaydet.disabled = true;
-        btnKaydet.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Güncelleniyor...';
-
-        const veri = {
-            tarih: tarih,
-            sevk_eden_cari: sevkEdenCari,
-            cari_kodu: cariSelect.value === 'other' ? null : (cariSelect.value || null),
-            sevk_yeri_fabrika: fabrika,
-            fabrika_kodu: fabrikaSelect.value === 'other' ? null : (fabrikaSelect.value || null),
-            sevk_yeri_fis_no: fisNo,
-            plaka_no: plaka,
-            kalemler: kalemler,
-        };
-
-        fetch("{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}", {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(veri),
-        })
-            .then(res => res.json())
-            .then(data => {
-                btnKaydet.disabled = false;
-                btnKaydet.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Değişiklikleri Kaydet';
-
-                if (data.durum === 'basarili') {
-                    modalGoster(true, data.mesaj);
-                } else {
-                    modalGoster(false, data.mesaj || 'Bilinmeyen bir hata oluştu.');
-                }
-            })
-            .catch(err => {
-                btnKaydet.disabled = false;
-                btnKaydet.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Değişiklikleri Kaydet';
-                modalGoster(false, 'Sunucu ile bağlantı kurulamadı: ' + err.message);
-            });
-    }
-
-    // İlk açılışta mevcut detayları yükle
-    window.onload = function() {
-        if (mevcutDetaylar && mevcutDetaylar.length > 0) {
-            mevcutDetaylar.forEach(item => kalemEkle(item));
-        } else {
-            kalemEkle();
-        }
-    };
+<script type="application/json" id="fis-form-config">
+{{ {
+    "agacCinsleri": agac_cinsleri,
+    "capler": capler,
+    "birimler": birimler,
+    "submitUrl": url_for('fis.fis_duzenle', fis_id=fis.id),
+    "isEdit": true,
+    "mevcutDetaylar": detaylar_list
+} | tojson }}
 </script>
+<script src="{{ url_for('static', filename='js/fis_form.js') }}"></script>
 {% endblock %}

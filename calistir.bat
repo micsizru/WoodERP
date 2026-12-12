@@ -15,7 +15,7 @@ if %errorlevel% equ 0 goto PYTHON_EXISTS
 
 :NO_PYTHON
 echo [HATA] Bilgisayarinizda Python bulunamadi!
-echo WoodERP'yi calistirabilmek iÃ§in Python gereklidir.
+echo WoodERP'yi calistirabilmek icin Python gereklidir.
 echo.
 set /p secim="Sizin icin otomatik olarak Python 3.11 kurmami ister misiniz? (E/H): "
 
@@ -66,7 +66,7 @@ echo [BILGI] Sanal ortam (venv) durumu sorgulaniyor...
 if exist venv goto ACTIVATE_VENV
 
 :CREATE_VENV
-echo [ILK KURULUM] Sanal ortam (venv) bulunamadi. SÄ±fÄ±rdan olusturuluyor...
+echo [ILK KURULUM] Sanal ortam (venv) bulunamadi. Sifirdan olusturuluyor...
 python -m venv venv
 if %errorlevel% neq 0 goto VENV_FAILED
 
@@ -98,7 +98,7 @@ exit /b
 
 
 :PIP_FAILED
-echo [HATA] KÃ¼tÃ¼phaneler yuklenirken bir sorun olustu! Internet baglantinizi kontrol edin.
+echo [HATA] Kutuphaneler yuklenirken bir sorun olustu! Internet baglantinizi kontrol edin.
 pause
 exit /b
 

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="{{ current_lang }}">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block title %}WoodERP – Orman Ürünleri Sevkiyat Sistemi{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}WoodERP Orman Ürünleri Sevkiyat, Stok ve Cari Yönetim Sistemi{% endblock %}">
+    <title>{% block title %}{{ t('meta.default_title') }}{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}{{ t('meta.default_description') }}{% endblock %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='favicon.jpg') }}">
@@ -14,55 +14,87 @@
 </head>
 
 <body class="d-flex flex-column min-vh-100">
-    <a href="#main-content" class="skip-link">Ana içeriğe atla</a>
+    <a href="#main-content" class="skip-link">{{ t('nav.skip_link') }}</a>
 
     <!-- ─── Navbar ─── -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top" aria-label="Ana menü">
-        <div class="container">
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                    aria-controls="navbarNav" aria-expanded="false" aria-label="Menüyü aç veya kapat">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <a class="navbar-brand navbar-brand-custom d-inline-flex align-items-center" href="{{ url_for('main.index') }}">
-                <i class="bi bi-tree-fill me-2" aria-hidden="true"></i>
-                <span>WoodERP</span>
-            </a>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="main.index" href="{{ url_for('main.index') }}">
-                            <i class="bi bi-house-door-fill me-1" aria-hidden="true"></i> Ana Sayfa
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top" aria-label="{{ t('nav.main_menu_label') }}">
+        <div class="container-fluid px-3 px-lg-4 align-items-start align-items-lg-center flex-nowrap">
+            <div class="container px-0 px-lg-2 d-flex flex-wrap align-items-center justify-content-between navbar-main-container">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                        aria-controls="navbarNav" aria-expanded="false" aria-label="{{ t('nav.toggle_menu_label') }}">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <a class="navbar-brand navbar-brand-custom d-inline-flex align-items-center" href="{{ url_for('main.index') }}">
+                    <i class="bi bi-tree-fill me-2" aria-hidden="true"></i>
+                    <span>WoodERP</span>
+                </a>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto align-items-lg-center">
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="main.index" href="{{ url_for('main.index') }}">
+                                <i class="bi bi-house-door-fill me-1" aria-hidden="true"></i> {{ t('nav.home') }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}">
+                                <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> {{ t('nav.new_fis') }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="fis.fisleri_goruntule" href="{{ url_for('fis.fisleri_goruntule') }}">
+                                <i class="bi bi-list-ul me-1" aria-hidden="true"></i> {{ t('nav.fis_list') }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="kartlar.kartlar" href="{{ url_for('kartlar.kartlar') }}">
+                                <i class="bi bi-person-badge-fill me-1" aria-hidden="true"></i> {{ t('nav.kartlar') }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}">
+                                <i class="bi bi-box-seam me-1" aria-hidden="true"></i> {{ t('nav.stoklar') }}
+                                {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
+                                <span class="badge bg-danger rounded-pill ms-1">
+                                    {{ bekleyen_bildirim_sayisi }}
+                                    <span class="visually-hidden">{{ t('nav.pending_badge_sr') }}</span>
+                                </span>
+                                {% endif %}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}">
+                                <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i> {{ t('nav.rapor') }}
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="dropdown lang-dropdown flex-shrink-0 ms-2 ms-lg-3 mt-1 mt-lg-0">
+                <button class="btn btn-sm lang-dropdown-btn dropdown-toggle d-inline-flex align-items-center gap-1"
+                        type="button"
+                        id="langDropdownBtn"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="{{ t('nav.language_switcher') }}">
+                    <i class="bi bi-globe2" aria-hidden="true"></i>
+                    <span>{{ current_lang | upper }}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border-0 lang-dropdown-menu" aria-labelledby="langDropdownBtn">
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'tr' %}active{% endif %}"
+                           href="{{ url_for('main.set_lang', lang='tr') }}"
+                           {% if current_lang == 'tr' %}aria-current="true"{% endif %}>
+                            <span>TR — Türkçe</span>
+                            {% if current_lang == 'tr' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}">
-                            <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> Yeni Fiş
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="fis.fisleri_goruntule" href="{{ url_for('fis.fisleri_goruntule') }}">
-                            <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Fişler
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="kartlar.kartlar" href="{{ url_for('kartlar.kartlar') }}">
-                            <i class="bi bi-person-badge-fill me-1" aria-hidden="true"></i> Cariler
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}">
-                            <i class="bi bi-box-seam me-1" aria-hidden="true"></i> Stoklar
-                            {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
-                            <span class="badge bg-danger rounded-pill ms-1">
-                                {{ bekleyen_bildirim_sayisi }}
-                                <span class="visually-hidden">bekleyen stok işlemi</span>
-                            </span>
-                            {% endif %}
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}">
-                            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i> Rapor
+                    <li>
+                        <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'ru' %}active{% endif %}"
+                           href="{{ url_for('main.set_lang', lang='ru') }}"
+                           {% if current_lang == 'ru' %}aria-current="true"{% endif %}>
+                            <span>RU — Русский</span>
+                            {% if current_lang == 'ru' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
                         </a>
                     </li>
                 </ul>
@@ -77,7 +109,7 @@
         {% for category, message in messages %}
         <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
             {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Bildirimi kapat"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ t('nav.close_alert_label') }}"></button>
         </div>
         {% endfor %}
         {% endif %}
@@ -93,7 +125,7 @@
     <footer class="footer-custom text-center">
         <div class="container">
             <i class="bi bi-tree-fill me-1" aria-hidden="true"></i>
-            WoodERP Orman Ürünleri Sevkiyat Sistemi &copy; 2026
+            {{ t('nav.footer') }} &copy; 2026
         </div>
     </footer>
 
@@ -102,17 +134,17 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; background: rgba(255, 255, 255, 0.97);">
                 <div class="modal-header border-0 pb-0">
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
                 </div>
                 <div class="modal-body text-center pt-0 px-4 pb-4">
                     <div class="confirm-icon-wrapper mb-4">
                         <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3.5rem;" aria-hidden="true"></i>
                     </div>
-                    <h4 class="fw-bold mb-2" id="confirmModalTitle">Emin misiniz?</h4>
-                    <p class="text-muted mb-4" id="confirmModalMessage">Bu işlem geri alınamaz.</p>
+                    <h4 class="fw-bold mb-2" id="confirmModalTitle">{{ t('common.confirm_title') }}</h4>
+                    <p class="text-muted mb-4" id="confirmModalMessage">{{ t('common.confirm_default_msg') }}</p>
                     <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-light px-4 py-2 fw-bold" data-bs-dismiss="modal" style="border-radius: 12px;">Vazgeç</button>
-                        <button type="button" class="btn btn-danger px-4 py-2 fw-bold shadow-sm" id="confirmBtn" style="border-radius: 12px;">Evet, Onayla</button>
+                        <button type="button" class="btn btn-light px-4 py-2 fw-bold" data-bs-dismiss="modal" style="border-radius: 12px;">{{ t('common.give_up') }}</button>
+                        <button type="button" class="btn btn-danger px-4 py-2 fw-bold shadow-sm" id="confirmBtn" style="border-radius: 12px;">{{ t('common.confirm_yes') }}</button>
                     </div>
                 </div>
             </div>
@@ -121,6 +153,27 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        window.I18N = {{ get_js_translations() | tojson }};
+        window.CURRENT_LANG = {{ current_lang | tojson }};
+        window.t = function (key, params) {
+            let text = (window.I18N && Object.prototype.hasOwnProperty.call(window.I18N, key))
+                ? window.I18N[key]
+                : key;
+            if (params && typeof text === "string") {
+                Object.keys(params).forEach(function (k) {
+                    text = text.replaceAll("{" + k + "}", String(params[k]));
+                });
+            }
+            return text;
+        };
+        window.tDomain = function (category, value) {
+            if (!value) return value;
+            const key = category + "." + value;
+            return (window.I18N && Object.prototype.hasOwnProperty.call(window.I18N, key))
+                ? window.I18N[key]
+                : value;
+        };
+
         (function () {
             const endpoint = "{{ request.endpoint or '' }}";
             document.querySelectorAll(".navbar-custom .nav-link[data-ep]").forEach(function (el) {
@@ -133,8 +186,8 @@
 
         let confirmCallback = null;
         function globalConfirm(title, message, callback) {
-            document.getElementById("confirmModalTitle").textContent = title || "Emin misiniz?";
-            document.getElementById("confirmModalMessage").textContent = message || "Bu işlemi onaylıyor musunuz?";
+            document.getElementById("confirmModalTitle").textContent = title || window.t("js.confirm_title");
+            document.getElementById("confirmModalMessage").textContent = message || window.t("js.confirm_default_msg");
             confirmCallback = callback;
             const modalEl = document.getElementById("confirmModal");
             const modal = bootstrap.Modal.getOrCreateInstance(modalEl);

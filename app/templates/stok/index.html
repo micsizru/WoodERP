@@ -1,9 +1,9 @@
 {% extends "layouts/base.html" %}
-{% block title %}Stok Yönetimi – WoodERP{% endblock %}
+{% block title %}{{ t('stok.title') }}{% endblock %}
 
 {% block content %}
 <div class="page-header mb-4">
-    <h1 class="h2"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Stok Yönetimi</h1>
+    <h1 class="h2"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>{{ t('stok.header') }}</h1>
 </div>
 
 {% set current_tab = active_tab|default('mevcut') %}
@@ -15,11 +15,11 @@
             {% if bekleyen_bildirim_sayisi > 0 %}
             <span class="badge rounded-pill bg-danger">
                 {{ bekleyen_bildirim_sayisi }}
-                <span class="visually-hidden">bekleyen işlem</span>
+                <span class="visually-hidden">{{ t('stok.pending_sr') }}</span>
             </span>
             {% endif %}
         </div>
-        <span class="tab-text">Bekleyen İşlemler</span>
+        <span class="tab-text">{{ t('stok.tab_pending') }}</span>
     </button>
   </li>
   <li class="nav-item" role="presentation">
@@ -27,7 +27,7 @@
         <div class="tab-icon-wrapper">
             <i class="bi bi-boxes" aria-hidden="true"></i>
         </div>
-        <span class="tab-text">Mevcut Stoklar</span>
+        <span class="tab-text">{{ t('stok.tab_current') }}</span>
     </button>
   </li>
   <li class="nav-item" role="presentation">
@@ -35,7 +35,7 @@
         <div class="tab-icon-wrapper">
             <i class="bi bi-calendar-event" aria-hidden="true"></i>
         </div>
-        <span class="tab-text">Gelecek Kayıtlar</span>
+        <span class="tab-text">{{ t('stok.tab_future') }}</span>
     </button>
   </li>
 </ul>
@@ -51,12 +51,12 @@
                     <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                         <tr>
                             <th scope="col" class="ps-4 py-3">#</th>
-                            <th scope="col" class="py-3">İşlem Tipi</th>
-                            <th scope="col" class="py-3">Cari / Kooperatif</th>
-                            <th scope="col" class="py-3">Odun Cinsi (Kalem)</th>
-                            <th scope="col" class="py-3">İşlem Miktarı</th>
-                            <th scope="col" class="py-3">Bağlı Fiş</th>
-                            <th scope="col" class="text-end pe-4 py-3">İşlem</th>
+                            <th scope="col" class="py-3">{{ t('stok.col_type') }}</th>
+                            <th scope="col" class="py-3">{{ t('stok.col_cari') }}</th>
+                            <th scope="col" class="py-3">{{ t('stok.col_wood') }}</th>
+                            <th scope="col" class="py-3">{{ t('stok.col_amount') }}</th>
+                            <th scope="col" class="py-3">{{ t('stok.col_linked_fis') }}</th>
+                            <th scope="col" class="text-end pe-4 py-3">{{ t('common.action') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -65,30 +65,30 @@
                             <td class="ps-4"><strong>{{ b.id }}</strong></td>
                             <td>
                                 {% if b.tip == 'dusum' %}
-                                <span class="badge bg-danger text-white"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Stok Çıkışı (Sevk)</span>
+                                <span class="badge bg-danger text-white"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{{ t('stok.type_out') }}</span>
                                 {% else %}
-                                <span class="badge bg-success text-white"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Stok Girişi (Taahhüt)</span>
+                                <span class="badge bg-success text-white"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ t('stok.type_in') }}</span>
                                 {% endif %}
                             </td>
                             <td><strong>{{ b.cari.firma_adi if b.cari else b.cari_kodu }}</strong></td>
-                            <td>{{ b.kalem }}</td>
+                            <td>{{ t_domain('wood', b.kalem) }}</td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="badge bg-ma-primary px-3 py-2"><i class="bi bi-boxes me-1" aria-hidden="true"></i>{{ "%.2f"|format(b.islem_miktari) }}</span>
-                                    <span class="badge bg-secondary px-3 py-2">{{ b.birim }}</span>
+                                    <span class="badge bg-secondary px-3 py-2">{{ t_domain('unit', b.birim) }}</span>
                                 </div>
                             </td>
-                            <td>{% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-decoration-none"><i class="bi bi-truck me-1" aria-hidden="true"></i>Fiş #{{ b.fis_id }}</a>{% else %}-{% endif %}</td>
+                            <td>{% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-decoration-none"><i class="bi bi-truck me-1" aria-hidden="true"></i>{{ t('stok.fis_ref', id=b.fis_id) }}</a>{% else %}-{% endif %}</td>
                             <td class="text-end pe-4">
                                 <form action="{{ url_for('stoklar.stok_onayla', bildirim_id=b.id) }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="bekleyen">
-                                    <button type="submit" class="btn btn-sm btn-success rounded-circle shadow-sm me-1" title="Onayla" aria-label="Bildirim #{{ b.id }} onayla"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-success rounded-circle shadow-sm me-1" title="{{ t('common.approve') }}" aria-label="{{ t('stok.aria_approve_notif', id=b.id) }}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
                                 </form>
                                 <form action="{{ url_for('stoklar.stok_reddet', bildirim_id=b.id) }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="bekleyen">
-                                    <button type="submit" class="btn btn-sm btn-danger rounded-circle shadow-sm" title="Reddet" aria-label="Bildirim #{{ b.id }} reddet"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-danger rounded-circle shadow-sm" title="{{ t('common.reject') }}" aria-label="{{ t('stok.aria_reject_notif', id=b.id) }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
                             </td>
                         </tr>
@@ -102,19 +102,19 @@
                     <div class="card-body p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             {% if b.tip == 'dusum' %}
-                            <span class="badge bg-danger text-white px-3 py-2"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Stok Çıkışı</span>
+                            <span class="badge bg-danger text-white px-3 py-2"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{{ t('stok.type_out_short') }}</span>
                             {% else %}
-                            <span class="badge bg-success text-white px-3 py-2"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Stok Girişi</span>
+                            <span class="badge bg-success text-white px-3 py-2"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ t('stok.type_in_short') }}</span>
                             {% endif %}
-                            {% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-muted text-decoration-none small"><i class="bi bi-truck me-1" aria-hidden="true"></i>Fiş #{{ b.fis_id }}</a>{% endif %}
+                            {% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-muted text-decoration-none small"><i class="bi bi-truck me-1" aria-hidden="true"></i>{{ t('stok.fis_ref', id=b.fis_id) }}</a>{% endif %}
                         </div>
                         <h2 class="h5 fw-bolder mb-1 text-dark">{{ b.cari.firma_adi if b.cari else b.cari_kodu }}</h2>
                         <div class="mb-3">
                             <div class="d-flex justify-content-between align-items-center">
-                                <div class="text-muted small"><i class="bi bi-tree me-1" aria-hidden="true"></i> {{ b.kalem }}</div>
+                                <div class="text-muted small"><i class="bi bi-tree me-1" aria-hidden="true"></i> {{ t_domain('wood', b.kalem) }}</div>
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="badge bg-ma-primary px-3 py-2"><i class="bi bi-boxes me-1" aria-hidden="true"></i>{{ "%.2f"|format(b.islem_miktari) }}</span>
-                                    <span class="badge bg-secondary px-3 py-2">{{ b.birim }}</span>
+                                    <span class="badge bg-secondary px-3 py-2">{{ t_domain('unit', b.birim) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -122,12 +122,12 @@
                             <form action="{{ url_for('stoklar.stok_onayla', bildirim_id=b.id) }}" method="POST" class="w-100">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="tab" value="bekleyen">
-                                <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="bi bi-check-lg me-2" aria-hidden="true"></i>Onayla</button>
+                                <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="bi bi-check-lg me-2" aria-hidden="true"></i>{{ t('common.approve') }}</button>
                             </form>
                             <form action="{{ url_for('stoklar.stok_reddet', bildirim_id=b.id) }}" method="POST" class="w-100">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="tab" value="bekleyen">
-                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Reddet</button>
+                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>{{ t('common.reject') }}</button>
                             </form>
                         </div>
                     </div>
@@ -137,8 +137,8 @@
             {% else %}
             <div class="text-center text-muted py-5">
                 <i class="bi bi-check2-circle" style="font-size: 4rem; color: var(--ma-success);" aria-hidden="true"></i>
-                <h2 class="h5 mt-3">Şu an için bekleyen stok işlemi bulunmuyor.</h2>
-                <p>Yeni düşüm veya ekleme işlemleri buraya düşecektir.</p>
+                <h2 class="h5 mt-3">{{ t('stok.empty_pending_title') }}</h2>
+                <p>{{ t('stok.empty_pending_desc') }}</p>
             </div>
             {% endif %}
         </div>
@@ -149,8 +149,8 @@
   <div class="tab-pane fade {% if current_tab == 'mevcut' %}show active{% endif %}" id="mevcut" role="tabpanel" aria-labelledby="mevcut-tab">
     <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 class="h5 mb-0 text-ma-primary"><i class="bi bi-boxes me-2" aria-hidden="true"></i>Mevcut Stok Kayıtları</h2>
-            <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#mevcutStokModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni Stok Ekle</button>
+            <h2 class="h5 mb-0 text-ma-primary"><i class="bi bi-boxes me-2" aria-hidden="true"></i>{{ t('stok.current_header') }}</h2>
+            <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#mevcutStokModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ t('stok.add_new_stock_btn') }}</button>
         </div>
         <div class="card-body p-0">
             {% if mevcut_stoklar %}
@@ -158,10 +158,10 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                         <tr>
-                            <th scope="col" class="ps-4 py-3" style="width: 40%;">Odun Cinsi (Kalem)</th>
-                            <th scope="col" class="py-3" style="width: 20%;">Mevcut Miktar</th>
-                            <th scope="col" class="py-3" style="width: 20%;">Birim</th>
-                            <th scope="col" class="text-end pe-4 py-3" style="width: 20%;">İşlem</th>
+                            <th scope="col" class="ps-4 py-3" style="width: 40%;">{{ t('stok.col_wood') }}</th>
+                            <th scope="col" class="py-3" style="width: 20%;">{{ t('stok.col_current_qty') }}</th>
+                            <th scope="col" class="py-3" style="width: 20%;">{{ t('fis.col_unit') }}</th>
+                            <th scope="col" class="text-end pe-4 py-3" style="width: 20%;">{{ t('common.action') }}</th>
                         </tr>
                     </thead>
                     {% for cari_kodu, stoklar_grubu in mevcut_stoklar|groupby('cari_kodu') %}
@@ -176,7 +176,7 @@
                                     <i class="bi bi-chevron-down koop-chevron me-2" aria-hidden="true"></i>
                                     <i class="bi bi-building me-2 text-success" aria-hidden="true"></i>
                                     <span>{{ c.firma_adi if c else cari_kodu }} ({{ cari_kodu }})</span>
-                                    {% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2">ARŞİVLİ</span>{% endif %}
+                                    {% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2">{{ t('common.archived_badge') }}</span>{% endif %}
                                 </button>
                             </td>
                         </tr>
@@ -184,20 +184,20 @@
                     <tbody id="{{ grup_id }}" class="koop-tbody">
                         {% for m in stoklar_grubu %}
                         <tr>
-                            <td class="ps-4">{{ m.kalem }}</td>
+                            <td class="ps-4">{{ t_domain('wood', m.kalem) }}</td>
                             <td><span class="badge bg-ma-primary fs-6">{{ "%.2f"|format(m.miktar) }}</span></td>
-                            <td>{{ m.birim }}</td>
+                            <td>{{ t_domain('unit', m.birim) }}</td>
                             <td class="text-end pe-4">
-                                <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="Düzenle"
-                                        aria-label="{{ m.kalem }} stoğunu düzenle"
+                                <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="{{ t('common.edit') }}"
+                                        aria-label="{{ t('stok.aria_edit_stock', kalem=t_domain('wood', m.kalem)) }}"
                                         data-id="{{ m.id }}" data-kodu="{{ m.cari_kodu }}" data-kalem="{{ m.kalem }}" data-miktar="{{ m.miktar }}" data-birim="{{ m.birim }}"
                                         onclick="stokDuzenleModalDoldur('mevcut', this)">
                                     <i class="bi bi-pencil" aria-hidden="true"></i>
                                 </button>
                                 <form action="{{ url_for('stoklar.stok_sil', tip='mevcut', id=m.id) }}" method="POST" class="d-inline js-confirm-form"
-                                      data-confirm-title="Silme Onayı" data-confirm-msg="Bu stok kaydını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.">
+                                      data-confirm-title="{{ t('stok.confirm_delete_title') }}" data-confirm-msg="{{ t('stok.confirm_delete_current_msg') }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Sil" aria-label="{{ m.kalem }} stoğunu sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="{{ t('common.delete') }}" aria-label="{{ t('stok.aria_delete_stock', kalem=t_domain('wood', m.kalem)) }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                 </form>
                             </td>
                         </tr>
@@ -212,7 +212,7 @@
                 {% set grup_mob_id = 'mevcut-mob-' ~ loop.index %}
                 <button type="button" class="koop-section-header w-100 border-0 text-start" data-bs-toggle="collapse" data-bs-target="#{{ grup_mob_id }}" aria-expanded="true" aria-controls="{{ grup_mob_id }}">
                     <span class="koop-section-name">
-                        <i class="bi bi-building me-2" aria-hidden="true"></i>{{ c.firma_adi if c else cari_kodu }} ({{ cari_kodu }}){% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2" style="font-size:0.6rem;">ARŞİVLİ</span>{% endif %}
+                        <i class="bi bi-building me-2" aria-hidden="true"></i>{{ c.firma_adi if c else cari_kodu }} ({{ cari_kodu }}){% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2" style="font-size:0.6rem;">{{ t('common.archived_badge') }}</span>{% endif %}
                     </span>
                     <i class="bi bi-chevron-down koop-chevron" aria-hidden="true"></i>
                 </button>
@@ -220,21 +220,21 @@
                 {% for m in stoklar_grubu %}
                 <div class="card shadow-sm mb-2 border-0" style="border-radius: 14px; overflow: hidden;">
                     <div class="card-body p-3">
-                        <h3 class="h6 fw-bolder mb-2 text-dark">{{ m.kalem }}</h3>
+                        <h3 class="h6 fw-bolder mb-2 text-dark">{{ t_domain('wood', m.kalem) }}</h3>
                         <div class="d-flex gap-2 mb-3 align-items-center">
                             <span class="badge bg-ma-primary px-3 py-2" style="border-radius: 8px;"><i class="bi bi-boxes me-1" aria-hidden="true"></i>{{ "%.2f"|format(m.miktar) }}</span>
-                            <span class="badge bg-secondary px-3 py-2" style="border-radius: 8px;">{{ m.birim }}</span>
+                            <span class="badge bg-secondary px-3 py-2" style="border-radius: 8px;">{{ t_domain('unit', m.birim) }}</span>
                         </div>
                         <div class="d-flex gap-2">
                             <button type="button" class="btn btn-warning w-100 py-2 fw-bold text-dark"
                                     data-id="{{ m.id }}" data-kodu="{{ m.cari_kodu }}" data-kalem="{{ m.kalem }}" data-miktar="{{ m.miktar }}" data-birim="{{ m.birim }}"
                                     onclick="stokDuzenleModalDoldur('mevcut', this)">
-                                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Düzenle
+                                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('common.edit') }}
                             </button>
                             <form action="{{ url_for('stoklar.stok_sil', tip='mevcut', id=m.id) }}" method="POST" class="w-100 js-confirm-form"
-                                  data-confirm-title="Silme Onayı" data-confirm-msg="Bu stok kaydını silmek istediğinize emin misiniz?">
+                                  data-confirm-title="{{ t('stok.confirm_delete_title') }}" data-confirm-msg="{{ t('stok.confirm_delete_current_mobile_msg') }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-trash3-fill me-2" aria-hidden="true"></i>Sil</button>
+                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-trash3-fill me-2" aria-hidden="true"></i>{{ t('common.delete') }}</button>
                             </form>
                         </div>
                     </div>
@@ -246,7 +246,7 @@
             {% else %}
             <div class="text-center text-muted py-5">
                 <i class="bi bi-boxes" style="font-size: 4rem; color: var(--ma-primary);" aria-hidden="true"></i>
-                <h3 class="h5 mt-3">Onaylanmış mevcut stok kaydı bulunamadı.</h3>
+                <h3 class="h5 mt-3">{{ t('stok.empty_current_title') }}</h3>
             </div>
             {% endif %}
         </div>
@@ -257,8 +257,8 @@
   <div class="tab-pane fade {% if current_tab == 'gelecek' %}show active{% endif %}" id="gelecek" role="tabpanel" aria-labelledby="gelecek-tab">
     <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
         <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-            <h2 class="h5 mb-0 text-ma-primary"><i class="bi bi-calendar-event me-2" aria-hidden="true"></i>Gelecek (Taahhüt) Kayıtları</h2>
-            <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#gelecekStokModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni Taahhüt Ekle</button>
+            <h2 class="h5 mb-0 text-ma-primary"><i class="bi bi-calendar-event me-2" aria-hidden="true"></i>{{ t('stok.future_header') }}</h2>
+            <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#gelecekStokModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ t('stok.add_future_btn') }}</button>
         </div>
         <div class="card-body p-0">
             {% if gelecek_stoklar %}
@@ -266,12 +266,12 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                         <tr>
-                            <th scope="col" class="ps-4 py-3" style="width: 15%;">Teslim Tarihi</th>
-                            <th scope="col" class="py-3" style="width: 25%;">Odun Cinsi</th>
-                            <th scope="col" class="py-3" style="width: 15%;">Miktar</th>
-                            <th scope="col" class="py-3" style="width: 10%;">Birim</th>
-                            <th scope="col" class="py-3" style="width: 15%;">Durum</th>
-                            <th scope="col" class="text-end pe-4 py-3" style="width: 20%;">İşlemler</th>
+                            <th scope="col" class="ps-4 py-3" style="width: 15%;">{{ t('stok.col_delivery_date') }}</th>
+                            <th scope="col" class="py-3" style="width: 25%;">{{ t('stok.col_wood_short') }}</th>
+                            <th scope="col" class="py-3" style="width: 15%;">{{ t('stok.col_qty') }}</th>
+                            <th scope="col" class="py-3" style="width: 10%;">{{ t('fis.col_unit') }}</th>
+                            <th scope="col" class="py-3" style="width: 15%;">{{ t('stok.col_status') }}</th>
+                            <th scope="col" class="text-end pe-4 py-3" style="width: 20%;">{{ t('common.actions') }}</th>
                         </tr>
                     </thead>
                     {% for cari_kodu, stoklar_grubu in gelecek_stoklar|groupby('cari_kodu') %}
@@ -286,7 +286,7 @@
                                     <i class="bi bi-chevron-down koop-chevron me-2" aria-hidden="true"></i>
                                     <i class="bi bi-building me-2 text-success" aria-hidden="true"></i>
                                     <span>{{ c.firma_adi if c else cari_kodu }}</span>
-                                    {% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2">ARŞİVLİ</span>{% endif %}
+                                    {% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2">{{ t('common.archived_badge') }}</span>{% endif %}
                                 </button>
                             </td>
                         </tr>
@@ -297,30 +297,30 @@
                         {% set reddedildi_id = reddedilen_gelecek_dict.get(g.id) %}
                         <tr>
                             <td class="ps-4"><span class="badge bg-light text-dark border">{{ g.teslim_tarihi.strftime('%d.%m.%Y') if g.teslim_tarihi else '-' }}</span></td>
-                            <td>{{ g.kalem }}</td>
+                            <td>{{ t_domain('wood', g.kalem) }}</td>
                             <td>{{ "%.2f"|format(g.miktar) }}</td>
-                            <td>{{ g.birim }}</td>
+                            <td>{{ t_domain('unit', g.birim) }}</td>
                             <td>
                                 <div class="d-flex flex-column align-items-start gap-1">
                                     {% if reddedildi_id %}
-                                        <span class="badge bg-danger">Reddedildi</span>
+                                        <span class="badge bg-danger">{{ t('stok.status_rejected') }}</span>
                                     {% elif g.teslim_tarihi <= bugun %}
-                                        <span class="badge bg-secondary">Vadesi Geldi</span>
+                                        <span class="badge bg-secondary">{{ t('stok.status_due') }}</span>
                                         {% if bekleyen_id %}
                                         <span class="badge bg-warning text-dark shadow-sm">
-                                            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Onay Bekliyor
+                                            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> {{ t('stok.status_waiting_approval') }}
                                         </span>
                                         {% endif %}
                                     {% else %}
                                         <span class="badge bg-success">
-                                            <i class="bi bi-gear-fill me-1" aria-hidden="true"></i> Üretimde
+                                            <i class="bi bi-gear-fill me-1" aria-hidden="true"></i> {{ t('stok.status_in_production') }}
                                         </span>
                                     {% endif %}
                                 </div>
                             </td>
                             <td class="text-end pe-4">
-                                <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="Düzenle"
-                                        aria-label="{{ g.kalem }} taahhüdünü düzenle"
+                                <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="{{ t('common.edit') }}"
+                                        aria-label="{{ t('stok.aria_edit_future', kalem=t_domain('wood', g.kalem)) }}"
                                         data-id="{{ g.id }}" data-kodu="{{ g.cari_kodu }}" data-kalem="{{ g.kalem }}" data-miktar="{{ g.miktar }}" data-birim="{{ g.birim }}" data-tarih="{{ g.teslim_tarihi.strftime('%Y-%m-%d') if g.teslim_tarihi else '' }}"
                                         onclick="stokDuzenleModalDoldur('gelecek', this)">
                                     <i class="bi bi-pencil" aria-hidden="true"></i>
@@ -329,18 +329,18 @@
                                 <form action="{{ url_for('stoklar.stok_onayla', bildirim_id=bekleyen_id) }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="gelecek">
-                                    <button type="submit" class="btn btn-sm btn-success rounded-circle shadow-sm me-1" title="Onayla" aria-label="{{ g.kalem }} taahhüdünü onayla"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-success rounded-circle shadow-sm me-1" title="{{ t('common.approve') }}" aria-label="{{ t('stok.aria_approve_future', kalem=t_domain('wood', g.kalem)) }}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
                                 </form>
                                 <form action="{{ url_for('stoklar.stok_reddet', bildirim_id=bekleyen_id) }}" method="POST" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="gelecek">
-                                    <button type="submit" class="btn btn-sm btn-danger rounded-circle shadow-sm" title="Reddet" aria-label="{{ g.kalem }} taahhüdünü reddet"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-danger rounded-circle shadow-sm" title="{{ t('common.reject') }}" aria-label="{{ t('stok.aria_reject_future', kalem=t_domain('wood', g.kalem)) }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
                                 {% else %}
                                 <form action="{{ url_for('stoklar.stok_sil', tip='gelecek', id=g.id) }}" method="POST" class="d-inline js-confirm-form"
-                                      data-confirm-title="Silme Onayı" data-confirm-msg="Bu taahhüt kaydını silmek istediğinize emin misiniz?">
+                                      data-confirm-title="{{ t('stok.confirm_delete_title') }}" data-confirm-msg="{{ t('stok.confirm_delete_future_msg') }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Sil" aria-label="{{ g.kalem }} taahhüdünü sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="{{ t('common.delete') }}" aria-label="{{ t('stok.aria_delete_future', kalem=t_domain('wood', g.kalem)) }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                                 </form>
                                 {% endif %}
                             </td>
@@ -356,7 +356,7 @@
                 {% set grup_mob_id = 'gelecek-mob-' ~ loop.index %}
                 <button type="button" class="koop-section-header w-100 border-0 text-start" data-bs-toggle="collapse" data-bs-target="#{{ grup_mob_id }}" aria-expanded="true" aria-controls="{{ grup_mob_id }}">
                     <span class="koop-section-name">
-                        <i class="bi bi-building me-2" aria-hidden="true"></i>{{ c.firma_adi if c else cari_kodu }} ({{ cari_kodu }}){% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2" style="font-size:0.6rem;">ARŞİVLİ</span>{% endif %}
+                        <i class="bi bi-building me-2" aria-hidden="true"></i>{{ c.firma_adi if c else cari_kodu }} ({{ cari_kodu }}){% if c and not c.aktif_mi %} <span class="badge bg-danger ms-2" style="font-size:0.6rem;">{{ t('common.archived_badge') }}</span>{% endif %}
                     </span>
                     <i class="bi bi-chevron-down koop-chevron" aria-hidden="true"></i>
                 </button>
@@ -367,28 +367,28 @@
                 <div class="card shadow-sm mb-2 border-0" style="border-radius: 14px; overflow: hidden;">
                     <div class="card-body p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h3 class="h6 fw-bolder mb-0 text-dark">{{ g.kalem }}</h3>
+                            <h3 class="h6 fw-bolder mb-0 text-dark">{{ t_domain('wood', g.kalem) }}</h3>
                             <span class="badge bg-light text-dark border">
                                 <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ g.teslim_tarihi.strftime('%d.%m.%Y') if g.teslim_tarihi else '-' }}
                             </span>
                         </div>
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <span class="badge bg-ma-primary px-3 py-2" style="border-radius: 8px;"><i class="bi bi-boxes me-1" aria-hidden="true"></i>{{ "%.2f"|format(g.miktar) }}</span>
-                            <span class="badge bg-secondary px-3 py-2" style="border-radius: 8px;">{{ g.birim }}</span>
+                            <span class="badge bg-secondary px-3 py-2" style="border-radius: 8px;">{{ t_domain('unit', g.birim) }}</span>
                         </div>
                         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
                             {% if reddedildi_id %}
-                                <span class="badge rounded-pill bg-danger px-3 py-2 fw-bold">Reddedildi</span>
+                                <span class="badge rounded-pill bg-danger px-3 py-2 fw-bold">{{ t('stok.status_rejected') }}</span>
                             {% elif g.teslim_tarihi <= bugun %}
-                                <span class="badge rounded-pill bg-secondary px-3 py-2 text-white">Vadesi Geldi</span>
+                                <span class="badge rounded-pill bg-secondary px-3 py-2 text-white">{{ t('stok.status_due') }}</span>
                                 {% if bekleyen_id %}
                                 <span class="badge rounded-pill bg-warning text-dark px-3 py-2 border border-warning shadow-sm fw-bold">
-                                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Onay Bekliyor
+                                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> {{ t('stok.status_waiting_approval') }}
                                 </span>
                                 {% endif %}
                             {% else %}
                                 <span class="badge rounded-pill bg-success px-3 py-2 fw-bold text-white shadow-sm">
-                                    <i class="bi bi-gear-fill me-1" aria-hidden="true"></i> Üretimde
+                                    <i class="bi bi-gear-fill me-1" aria-hidden="true"></i> {{ t('stok.status_in_production') }}
                                 </span>
                             {% endif %}
                         </div>
@@ -396,26 +396,26 @@
                             <button type="button" class="btn btn-warning py-2 fw-bold text-dark"
                                     data-id="{{ g.id }}" data-kodu="{{ g.cari_kodu }}" data-kalem="{{ g.kalem }}" data-miktar="{{ g.miktar }}" data-birim="{{ g.birim }}" data-tarih="{{ g.teslim_tarihi.strftime('%Y-%m-%d') if g.teslim_tarihi else '' }}"
                                     onclick="stokDuzenleModalDoldur('gelecek', this)">
-                                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Düzenle
+                                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('common.edit') }}
                             </button>
                             {% if bekleyen_id %}
                             <div class="d-flex gap-2">
                                 <form action="{{ url_for('stoklar.stok_onayla', bildirim_id=bekleyen_id) }}" method="POST" class="w-100">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="gelecek">
-                                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="bi bi-check-lg me-2" aria-hidden="true"></i>Onayla</button>
+                                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold"><i class="bi bi-check-lg me-2" aria-hidden="true"></i>{{ t('common.approve') }}</button>
                                 </form>
                                 <form action="{{ url_for('stoklar.stok_reddet', bildirim_id=bekleyen_id) }}" method="POST" class="w-100">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="tab" value="gelecek">
-                                    <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>Reddet</button>
+                                    <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-x-lg me-2" aria-hidden="true"></i>{{ t('common.reject') }}</button>
                                 </form>
                             </div>
                             {% else %}
                             <form action="{{ url_for('stoklar.stok_sil', tip='gelecek', id=g.id) }}" method="POST" class="js-confirm-form"
-                                  data-confirm-title="Silme Onayı" data-confirm-msg="Bu taahhüt kaydını silmek istediğinize emin misiniz?">
+                                  data-confirm-title="{{ t('stok.confirm_delete_title') }}" data-confirm-msg="{{ t('stok.confirm_delete_future_msg') }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-trash3-fill me-2" aria-hidden="true"></i>Sil</button>
+                                <button type="submit" class="btn btn-danger w-100 py-2 fw-bold"><i class="bi bi-trash3-fill me-2" aria-hidden="true"></i>{{ t('common.delete') }}</button>
                             </form>
                             {% endif %}
                         </div>
@@ -428,7 +428,7 @@
             {% else %}
             <div class="text-center text-muted py-5">
                 <i class="bi bi-calendar-x" style="font-size: 4rem; color: var(--ma-secondary);" aria-hidden="true"></i>
-                <h3 class="h5 mt-3">Gelecekte teslim edilmesi planlanan bir stok bulunmuyor.</h3>
+                <h3 class="h5 mt-3">{{ t('stok.empty_future_title') }}</h3>
             </div>
             {% endif %}
         </div>
@@ -443,46 +443,46 @@
       <form action="{{ url_for('stoklar.stok_ekle_manuel') }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="modal-header" style="background-color: var(--ma-light);">
-          <h3 class="modal-title h5 text-ma-dark" id="mevcutStokModalTitle"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Manuel Stok Ekle/Güncelle</h3>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+          <h3 class="modal-title h5 text-ma-dark" id="mevcutStokModalTitle"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>{{ t('stok.modal_manual_add_title') }}</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
-            <label for="mevcutEkleCari" class="form-label fw-bold">Cari / Kooperatif</label>
+            <label for="mevcutEkleCari" class="form-label fw-bold">{{ t('stok.col_cari') }}</label>
             <select id="mevcutEkleCari" name="cari_kodu" class="form-select" required>
-              <option value="" disabled selected>Seçiniz...</option>
+              <option value="" disabled selected>{{ t('common.choose') }}</option>
               {% for c in cariler %}
               <option value="{{ c.firma_kodu }}">{{ c.firma_adi }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label for="mevcutEkleKalem" class="form-label fw-bold">Odun Cinsi (Kalem)</label>
+            <label for="mevcutEkleKalem" class="form-label fw-bold">{{ t('stok.col_wood') }}</label>
             <select id="mevcutEkleKalem" name="kalem" class="form-select" required>
-              <option value="" disabled selected>Seçiniz...</option>
+              <option value="" disabled selected>{{ t('common.choose') }}</option>
               {% for a in agac_cinsleri %}
-              <option value="{{ a }}">{{ a }}</option>
+              <option value="{{ a }}">{{ t_domain('wood', a) }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label for="mevcutEkleMiktar" class="form-label fw-bold">Eklenecek Miktar</label>
+              <label for="mevcutEkleMiktar" class="form-label fw-bold">{{ t('stok.label_added_qty') }}</label>
               <input id="mevcutEkleMiktar" type="number" name="miktar" class="form-control" step="0.01" min="0.01" required>
             </div>
             <div class="col-md-6">
-              <label for="mevcutEkleBirim" class="form-label fw-bold">Birim</label>
+              <label for="mevcutEkleBirim" class="form-label fw-bold">{{ t('fis.col_unit') }}</label>
               <select id="mevcutEkleBirim" name="birim" class="form-select" required>
                 {% for b in birimler %}
-                <option value="{{ b }}">{{ b }}</option>
+                <option value="{{ b }}">{{ t_domain('unit', b) }}</option>
                 {% endfor %}
               </select>
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-          <button type="submit" class="btn btn-ma-primary"><i class="bi bi-save me-1" aria-hidden="true"></i> Kaydet</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-ma-primary"><i class="bi bi-save me-1" aria-hidden="true"></i> {{ t('common.save') }}</button>
         </div>
       </form>
     </div>
@@ -496,50 +496,50 @@
       <form action="{{ url_for('stoklar.gelecek_stok_ekle') }}" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="modal-header" style="background-color: var(--ma-light);">
-          <h3 class="modal-title h5 text-ma-dark" id="gelecekStokModalTitle"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>Yeni Taahhüt Ekle</h3>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+          <h3 class="modal-title h5 text-ma-dark" id="gelecekStokModalTitle"><i class="bi bi-calendar-plus me-2" aria-hidden="true"></i>{{ t('stok.modal_future_add_title') }}</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
-            <label for="gelecekEkleTarih" class="form-label fw-bold">Teslim Tarihi</label>
+            <label for="gelecekEkleTarih" class="form-label fw-bold">{{ t('stok.col_delivery_date') }}</label>
             <input id="gelecekEkleTarih" type="date" name="teslim_tarihi" class="form-control" required>
           </div>
           <div class="mb-3">
-            <label for="gelecekEkleCari" class="form-label fw-bold">Cari / Kooperatif</label>
+            <label for="gelecekEkleCari" class="form-label fw-bold">{{ t('stok.col_cari') }}</label>
             <select id="gelecekEkleCari" name="cari_kodu" class="form-select" required>
-              <option value="" disabled selected>Seçiniz...</option>
+              <option value="" disabled selected>{{ t('common.choose') }}</option>
               {% for c in cariler %}
               <option value="{{ c.firma_kodu }}">{{ c.firma_adi }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label for="gelecekEkleKalem" class="form-label fw-bold">Odun Cinsi (Kalem)</label>
+            <label for="gelecekEkleKalem" class="form-label fw-bold">{{ t('stok.col_wood') }}</label>
             <select id="gelecekEkleKalem" name="kalem" class="form-select" required>
-              <option value="" disabled selected>Seçiniz...</option>
+              <option value="" disabled selected>{{ t('common.choose') }}</option>
               {% for a in agac_cinsleri %}
-              <option value="{{ a }}">{{ a }}</option>
+              <option value="{{ a }}">{{ t_domain('wood', a) }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label for="gelecekEkleMiktar" class="form-label fw-bold">Miktar</label>
+              <label for="gelecekEkleMiktar" class="form-label fw-bold">{{ t('stok.col_qty') }}</label>
               <input id="gelecekEkleMiktar" type="number" name="miktar" class="form-control" step="0.01" min="0.01" required>
             </div>
             <div class="col-md-6">
-              <label for="gelecekEkleBirim" class="form-label fw-bold">Birim</label>
+              <label for="gelecekEkleBirim" class="form-label fw-bold">{{ t('fis.col_unit') }}</label>
               <select id="gelecekEkleBirim" name="birim" class="form-select" required>
                 {% for b in birimler %}
-                <option value="{{ b }}">{{ b }}</option>
+                <option value="{{ b }}">{{ t_domain('unit', b) }}</option>
                 {% endfor %}
               </select>
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-          <button type="submit" class="btn btn-ma-primary"><i class="bi bi-save me-1" aria-hidden="true"></i> Kaydet</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-ma-primary"><i class="bi bi-save me-1" aria-hidden="true"></i> {{ t('common.save') }}</button>
         </div>
       </form>
     </div>
@@ -553,46 +553,46 @@
       <form id="formMevcutDuzenle" action="#" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="modal-header" style="background-color: var(--bs-warning);">
-          <h3 class="modal-title h5 text-dark" id="mevcutDuzenleTitle"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Mevcut Stok Güncelle</h3>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+          <h3 class="modal-title h5 text-dark" id="mevcutDuzenleTitle"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('stok.modal_current_edit_title') }}</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
-            <label for="duzenle_mevcut_cari" class="form-label fw-bold">Cari / Kooperatif</label>
+            <label for="duzenle_mevcut_cari" class="form-label fw-bold">{{ t('stok.col_cari') }}</label>
             <select name="cari_kodu" id="duzenle_mevcut_cari" class="form-select" required>
-              <option value="" disabled>Seçiniz...</option>
+              <option value="" disabled>{{ t('common.choose') }}</option>
               {% for c in cariler %}
               <option value="{{ c.firma_kodu }}">{{ c.firma_adi }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label for="duzenle_mevcut_kalem" class="form-label fw-bold">Odun Cinsi (Kalem)</label>
+            <label for="duzenle_mevcut_kalem" class="form-label fw-bold">{{ t('stok.col_wood') }}</label>
             <select name="kalem" id="duzenle_mevcut_kalem" class="form-select" required>
-              <option value="" disabled>Seçiniz...</option>
+              <option value="" disabled>{{ t('common.choose') }}</option>
               {% for a in agac_cinsleri %}
-              <option value="{{ a }}">{{ a }}</option>
+              <option value="{{ a }}">{{ t_domain('wood', a) }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label for="duzenle_mevcut_miktar" class="form-label fw-bold">Toplam Miktar</label>
+              <label for="duzenle_mevcut_miktar" class="form-label fw-bold">{{ t('stok.label_total_qty') }}</label>
               <input type="number" name="miktar" id="duzenle_mevcut_miktar" class="form-control" step="0.01" min="0.01" required>
             </div>
             <div class="col-md-6">
-              <label for="duzenle_mevcut_birim" class="form-label fw-bold">Birim</label>
+              <label for="duzenle_mevcut_birim" class="form-label fw-bold">{{ t('fis.col_unit') }}</label>
               <select name="birim" id="duzenle_mevcut_birim" class="form-select" required>
                 {% for b in birimler %}
-                <option value="{{ b }}">{{ b }}</option>
+                <option value="{{ b }}">{{ t_domain('unit', b) }}</option>
                 {% endfor %}
               </select>
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-          <button type="submit" class="btn btn-warning"><i class="bi bi-save me-1" aria-hidden="true"></i> Değişiklikleri Kaydet</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-warning"><i class="bi bi-save me-1" aria-hidden="true"></i> {{ t('common.save_changes') }}</button>
         </div>
       </form>
     </div>
@@ -606,50 +606,50 @@
       <form id="formGelecekDuzenle" action="#" method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="modal-header" style="background-color: var(--ma-light);">
-          <h3 class="modal-title h5 text-ma-dark" id="gelecekDuzenleTitle"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Taahhüt Güncelle</h3>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+          <h3 class="modal-title h5 text-ma-dark" id="gelecekDuzenleTitle"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>{{ t('stok.modal_future_edit_title') }}</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
-            <label for="duzenle_gelecek_tarih" class="form-label fw-bold">Teslim Tarihi</label>
+            <label for="duzenle_gelecek_tarih" class="form-label fw-bold">{{ t('stok.col_delivery_date') }}</label>
             <input type="date" name="teslim_tarihi" id="duzenle_gelecek_tarih" class="form-control" required>
           </div>
           <div class="mb-3">
-            <label for="duzenle_gelecek_cari" class="form-label fw-bold">Cari / Kooperatif</label>
+            <label for="duzenle_gelecek_cari" class="form-label fw-bold">{{ t('stok.col_cari') }}</label>
             <select name="cari_kodu" id="duzenle_gelecek_cari" class="form-select" required>
-              <option value="" disabled>Seçiniz...</option>
+              <option value="" disabled>{{ t('common.choose') }}</option>
               {% for c in cariler %}
               <option value="{{ c.firma_kodu }}">{{ c.firma_adi }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="mb-3">
-            <label for="duzenle_gelecek_kalem" class="form-label fw-bold">Odun Cinsi (Kalem)</label>
+            <label for="duzenle_gelecek_kalem" class="form-label fw-bold">{{ t('stok.col_wood') }}</label>
             <select name="kalem" id="duzenle_gelecek_kalem" class="form-select" required>
-              <option value="" disabled>Seçiniz...</option>
+              <option value="" disabled>{{ t('common.choose') }}</option>
               {% for a in agac_cinsleri %}
-              <option value="{{ a }}">{{ a }}</option>
+              <option value="{{ a }}">{{ t_domain('wood', a) }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="row g-3">
             <div class="col-md-6">
-              <label for="duzenle_gelecek_miktar" class="form-label fw-bold">Miktar</label>
+              <label for="duzenle_gelecek_miktar" class="form-label fw-bold">{{ t('stok.col_qty') }}</label>
               <input type="number" name="miktar" id="duzenle_gelecek_miktar" class="form-control" step="0.01" min="0.01" required>
             </div>
             <div class="col-md-6">
-              <label for="duzenle_gelecek_birim" class="form-label fw-bold">Birim</label>
+              <label for="duzenle_gelecek_birim" class="form-label fw-bold">{{ t('fis.col_unit') }}</label>
               <select name="birim" id="duzenle_gelecek_birim" class="form-select" required>
                 {% for b in birimler %}
-                <option value="{{ b }}">{{ b }}</option>
+                <option value="{{ b }}">{{ t_domain('unit', b) }}</option>
                 {% endfor %}
               </select>
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
-          <button type="submit" class="btn btn-warning"><i class="bi bi-save me-1" aria-hidden="true"></i> Değişiklikleri Kaydet</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+          <button type="submit" class="btn btn-warning"><i class="bi bi-save me-1" aria-hidden="true"></i> {{ t('common.save_changes') }}</button>
         </div>
       </form>
     </div>
@@ -671,8 +671,8 @@ document.querySelectorAll('.js-confirm-form').forEach(function (form) {
     form.addEventListener('submit', function (event) {
         event.preventDefault();
         globalConfirm(
-            form.dataset.confirmTitle || 'Silme Onayı',
-            form.dataset.confirmMsg || 'Bu kaydı silmek istediğinize emin misiniz?',
+            form.dataset.confirmTitle || window.t('js.delete_confirm_title'),
+            form.dataset.confirmMsg || window.t('js.delete_confirm_msg'),
             function () { form.submit(); }
         );
     });
@@ -688,7 +688,7 @@ function stokDuzenleModalDoldur(tip, btn) {
     function setSelectValueOrAdd(selectId, value) {
         const selectElement = document.getElementById(selectId);
         if (!Array.from(selectElement.options).some(opt => opt.value === value)) {
-            const newOption = new Option("Mevcut Seçim (Arşivli Cari)", value, true, true);
+            const newOption = new Option(window.t('js.archived_cari_option'), value, true, true);
             selectElement.add(newOption);
         }
         selectElement.value = value;

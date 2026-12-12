@@ -1,85 +1,85 @@
 {% extends "layouts/base.html" %}
-{% block title %}Fiş Düzenle (#{{ fis.id }}) – WoodERP{% endblock %}
+{% block title %}{{ t('fis.edit_title', id=fis.id) }}{% endblock %}
 
 {% block content %}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h1 class="h2"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Fiş Düzenle (#{{ fis.id }})</h1>
+    <h1 class="h2"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('fis.edit_header', id=fis.id) }}</h1>
     <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-outline">
-        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Geri Dön
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.go_back') }}
     </a>
 </div>
 
 <div class="form-section">
-    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>Kamyon / Fiş Bilgileri</h2>
+    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>{{ t('fis.truck_info_title') }}</h2>
     <div class="row g-3">
         <div class="col-md-4">
-            <label for="tarih" class="form-label">Tarih</label>
+            <label for="tarih" class="form-label">{{ t('fis.label_date') }}</label>
             <input type="date" class="form-control" id="tarih" value="{{ fis.tarih }}" required>
         </div>
         <div class="col-md-4">
-            <label for="sevk_eden_cari_select" class="form-label">Sevk Eden Cari</label>
+            <label for="sevk_eden_cari_select" class="form-label">{{ t('fis.label_cari') }}</label>
             {% set ns = namespace(cari_tanimli=false, fabrika_tanimli=false) %}
             {% for c in cariler %}
                 {% if c.firma_kodu == fis.cari_kodu %}{% set ns.cari_tanimli = true %}{% endif %}
             {% endfor %}
             <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari'); fetchMevcutStok();" required>
-                <option value="" disabled>Cari seçin...</option>
+                <option value="" disabled>{{ t('fis.select_cari') }}</option>
                 {% for c in cariler %}
                 <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}" {% if c.firma_kodu == fis.cari_kodu %}selected{% endif %}>{{ c.firma_adi }}</option>
                 {% endfor %}
-                <option value="other" {% if not ns.cari_tanimli %}selected{% endif %}>-- Diğer / Manuel Giriş --</option>
+                <option value="other" {% if not ns.cari_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
-            <label for="sevk_eden_cari_manual" class="visually-hidden">Manuel cari firma adı</label>
+            <label for="sevk_eden_cari_manual" class="visually-hidden">{{ t('fis.manual_cari_sr') }}</label>
             <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_eden_cari_manual"
-                   placeholder="Manuel firma adı girin..."
+                   placeholder="{{ t('fis.manual_cari_placeholder') }}"
                    style="display:{% if not ns.cari_tanimli %}block{% else %}none{% endif %};"
                    value="{% if not ns.cari_tanimli %}{{ fis.sevk_eden_cari }}{% endif %}">
         </div>
         <div class="col-md-4">
-            <label for="plaka_no" class="form-label">Plaka No</label>
-            <input type="text" class="form-control" id="plaka_no" value="{{ fis.plaka_no }}" placeholder="78 YN 412" required>
+            <label for="plaka_no" class="form-label">{{ t('fis.label_plate') }}</label>
+            <input type="text" class="form-control" id="plaka_no" value="{{ fis.plaka_no }}" placeholder="{{ t('fis.plate_placeholder') }}" required>
         </div>
         <div class="col-md-6">
-            <label for="sevk_yeri_fabrika_select" class="form-label">Sevk Yeri / Fabrika</label>
+            <label for="sevk_yeri_fabrika_select" class="form-label">{{ t('fis.label_fabrika') }}</label>
             {% for f in fabrikalar %}
                 {% if f.firma_kodu == fis.fabrika_kodu %}{% set ns.fabrika_tanimli = true %}{% endif %}
             {% endfor %}
             <select class="form-select" id="sevk_yeri_fabrika_select" onchange="toggleManualInput('sevk_yeri_fabrika')" required>
-                <option value="" disabled>Fabrika seçin...</option>
+                <option value="" disabled>{{ t('fis.select_fabrika') }}</option>
                 {% for f in fabrikalar %}
                 <option value="{{ f.firma_kodu }}" data-adi="{{ f.firma_adi }}" {% if f.firma_kodu == fis.fabrika_kodu %}selected{% endif %}>{{ f.firma_adi }}</option>
                 {% endfor %}
-                <option value="other" {% if not ns.fabrika_tanimli %}selected{% endif %}>-- Diğer / Manuel Giriş --</option>
+                <option value="other" {% if not ns.fabrika_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
-            <label for="sevk_yeri_fabrika_manual" class="visually-hidden">Manuel fabrika adı</label>
+            <label for="sevk_yeri_fabrika_manual" class="visually-hidden">{{ t('fis.manual_fabrika_sr') }}</label>
             <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_yeri_fabrika_manual"
-                   placeholder="Manuel fabrika adı girin..."
+                   placeholder="{{ t('fis.manual_fabrika_placeholder') }}"
                    style="display:{% if not ns.fabrika_tanimli %}block{% else %}none{% endif %};"
                    value="{% if not ns.fabrika_tanimli %}{{ fis.sevk_yeri_fabrika }}{% endif %}">
         </div>
         <div class="col-md-6">
-            <label for="sevk_yeri_fis_no" class="form-label">Sevk Yeri Fiş No</label>
-            <input type="text" class="form-control" id="sevk_yeri_fis_no" value="{{ fis.sevk_yeri_fis_no }}" placeholder="Fiş numarası..." required>
+            <label for="sevk_yeri_fis_no" class="form-label">{{ t('fis.label_shipping_fis_no') }}</label>
+            <input type="text" class="form-control" id="sevk_yeri_fis_no" value="{{ fis.sevk_yeri_fis_no }}" placeholder="{{ t('fis.shipping_fis_no_placeholder') }}" required>
         </div>
     </div>
 </div>
 
 <div class="form-section">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="form-section-title h5 mb-0 border-0 pb-0"><i class="bi bi-list-check me-2" aria-hidden="true"></i>Sevk Edilen Odun Cinsi</h2>
+        <h2 class="form-section-title h5 mb-0 border-0 pb-0"><i class="bi bi-list-check me-2" aria-hidden="true"></i>{{ t('fis.items_section_title') }}</h2>
         <button type="button" class="btn btn-ma-primary" id="btnKalemEkle" onclick="kalemEkle()">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Odun Cinsi Ekle
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> {{ t('fis.add_item_btn') }}
         </button>
     </div>
     <div id="kalemlerContainer"></div>
     <div id="kalemUyari" class="text-muted text-center py-3" style="display:none;">
-        <i class="bi bi-info-circle me-1" aria-hidden="true"></i> "Odun Cinsi Ekle" butonuna tıklayarak ağaç cinsi ve ölçü satırları ekleyin.
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i> {{ t('fis.items_empty_hint') }}
     </div>
 </div>
 
 <div class="d-grid gap-2 mb-4">
     <button type="button" class="btn btn-ma-primary btn-lg" id="btnKaydet" onclick="fisKaydet()">
-        <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Değişiklikleri Kaydet
+        <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> {{ t('common.save_changes') }}
     </button>
 </div>
 
@@ -87,8 +87,8 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:16px; overflow:hidden;">
             <div class="modal-header" id="sonucModalHeader">
-                <h3 class="modal-title h5" id="sonucModalTitle">İşlem Durumu</h3>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                <h3 class="modal-title h5" id="sonucModalTitle">{{ t('fis.result_modal_title') }}</h3>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
             </div>
             <div class="modal-body text-center py-4">
                 <div id="sonucModalIcon" style="font-size:3rem; margin-bottom:0.75rem;"></div>
@@ -96,10 +96,10 @@
             </div>
             <div class="modal-footer justify-content-center" id="sonucModalFooter">
                 <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-accent">
-                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Fişlere Git
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i> {{ t('fis.go_to_fisler') }}
                 </a>
                 <button type="button" class="btn btn-ma-outline" data-bs-dismiss="modal">
-                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Kapat
+                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i> {{ t('common.close') }}
                 </button>
             </div>
         </div>

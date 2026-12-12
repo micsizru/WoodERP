@@ -1,9 +1,9 @@
 import logging
 from flask import Blueprint, jsonify, render_template, request
 from sqlalchemy.exc import SQLAlchemyError
-from app.constants import TURKCE_AYLAR
 from app.exceptions import ValidationError
 from app.extensions import db
+from app.i18n import get_months, t
 from app.models import Cari, Fabrika, Fis
 from app.services.report_service import ReportService
 from app.utils import istanbul_today
@@ -29,7 +29,7 @@ def raporlar():
         "raporlar/index.html",
         bugun=bugun.isoformat(),
         yillar=yillar,
-        aylar=TURKCE_AYLAR,
+        aylar=get_months(),
         cariler=cariler,
         fabrikalar=fabrikalar,
     )
@@ -44,7 +44,7 @@ def rapor_indir():
         return jsonify({"durum": "hata", "mesaj": str(e)}), 400
     except SQLAlchemyError:
         logging.error("Excel rapor sorgu hatası:", exc_info=True)
-        return jsonify({"durum": "hata", "mesaj": "Rapor hazırlanırken veritabanı hatası oluştu."}), 500
+        return jsonify({"durum": "hata", "mesaj": t("api.report_db_error")}), 500
 
 
 @raporlar_bp.route("/rapor_indir_pdf")

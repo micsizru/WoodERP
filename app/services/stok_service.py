@@ -2,27 +2,28 @@ import math
 from datetime import datetime
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
+from app.i18n import t
 from app.models import Cari, Fis, GelecekStok, MevcutStok, StokBildirim
 from app.utils import istanbul_today
 
 
 def _parse_positive_float(value, field_label: str) -> float:
     if value is None or (isinstance(value, str) and not value.strip()):
-        raise ValidationError(f"{field_label} zorunludur.")
+        raise ValidationError(t("validation.required", field=field_label))
     try:
         raw = str(value).strip().replace(",", ".")
         num = float(raw)
     except (TypeError, ValueError):
-        raise ValidationError(f"{field_label} geçerli bir sayı olmalıdır.")
+        raise ValidationError(t("validation.must_be_valid_number", field=field_label))
     if not math.isfinite(num) or num <= 0:
-        raise ValidationError(f"{field_label} sıfırdan büyük sonlu bir sayı olmalıdır.")
+        raise ValidationError(t("validation.must_be_positive_finite", field=field_label))
     return num
 
 
 def _parse_required_str(value, field_label: str) -> str:
     text = (value or "").strip() if isinstance(value, str) else ""
     if not text:
-        raise ValidationError(f"{field_label} zorunludur.")
+        raise ValidationError(t("validation.required", field=field_label))
     return text
 
 
@@ -79,7 +80,7 @@ class StokService:
     def approve_notification(bildirim_id: int) -> bool:
         bildirim = db.session.get(StokBildirim, bildirim_id)
         if not bildirim:
-            raise EntityNotFoundError("Stok bildirimi bulunamadı.")
+            raise EntityNotFoundError(t("validation.notif_not_found"))
         if bildirim.durum != "bekliyor":
             return False
 
@@ -131,7 +132,7 @@ class StokService:
     def reject_notification(bildirim_id: int) -> bool:
         bildirim = db.session.get(StokBildirim, bildirim_id)
         if not bildirim:
-            raise EntityNotFoundError("Stok bildirimi bulunamadı.")
+            raise EntityNotFoundError(t("validation.notif_not_found"))
         if bildirim.durum != "bekliyor":
             return False
 
@@ -141,17 +142,17 @@ class StokService:
 
     @staticmethod
     def _validate_cari(cari_kodu: str) -> str:
-        kod = _parse_required_str(cari_kodu, "Cari seçimi")
+        kod = _parse_required_str(cari_kodu, t("validation.field_cari_select"))
         if not db.session.get(Cari, kod):
-            raise ValidationError("Seçilen cari kartı bulunamadı.")
+            raise ValidationError(t("validation.cari_not_found"))
         return kod
 
     @staticmethod
     def add_manual_stock(veri):
         cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
-        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
-        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
-        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+        kalem = _parse_required_str(veri.get("kalem"), t("validation.field_wood_type"))
+        birim = _parse_required_str(veri.get("birim", "Ton"), t("validation.field_unit"))
+        miktar = _parse_positive_float(veri.get("miktar"), t("validation.field_quantity"))
 
         mevcut = MevcutStok.query.filter_by(
             cari_kodu=cari_kodu, kalem=kalem, birim=birim
@@ -167,16 +168,16 @@ class StokService:
     @staticmethod
     def add_future_stock(veri):
         cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
-        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
-        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
-        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+        kalem = _parse_required_str(veri.get("kalem"), t("validation.field_wood_type"))
+        birim = _parse_required_str(veri.get("birim", "Ton"), t("validation.field_unit"))
+        miktar = _parse_positive_float(veri.get("miktar"), t("validation.field_quantity"))
 
         teslim_tarihi_str = (veri.get("teslim_tarihi") or "").strip()
         if teslim_tarihi_str:
             try:
                 tarih = datetime.strptime(teslim_tarihi_str, "%Y-%m-%d").date()
             except ValueError:
-                raise ValidationError("Teslim tarihi geçersiz (YYYY-AA-GG).")
+                raise ValidationError(t("validation.invalid_delivery_date"))
         else:
             tarih = istanbul_today()
 
@@ -197,11 +198,11 @@ class StokService:
         if tip == "mevcut":
             kayit = db.session.get(MevcutStok, stock_id)
             if not kayit:
-                raise EntityNotFoundError("Mevcut stok kaydı bulunamadı.")
+                raise EntityNotFoundError(t("validation.current_stock_not_found"))
         elif tip == "gelecek":
             kayit = db.session.get(GelecekStok, stock_id)
             if not kayit:
-                raise EntityNotFoundError("Gelecek stok kaydı bulunamadı.")
+                raise EntityNotFoundError(t("validation.future_stock_not_found"))
             StokBildirim.query.filter(
                 StokBildirim.gelecek_stok_id == kayit.id,
                 StokBildirim.durum.in_(["bekliyor", "reddedildi"]),
@@ -211,7 +212,7 @@ class StokService:
                 StokBildirim.durum == "onaylandi",
             ).update({"gelecek_stok_id": None}, synchronize_session=False)
         else:
-            raise ValidationError("Geçersiz stok tipi.")
+            raise ValidationError(t("validation.invalid_stock_type"))
 
         db.session.delete(kayit)
         db.session.commit()
@@ -219,17 +220,17 @@ class StokService:
     @staticmethod
     def update_stock(tip: str, stock_id: int, veri):
         if tip not in ("mevcut", "gelecek"):
-            raise ValidationError("Geçersiz stok tipi.")
+            raise ValidationError(t("validation.invalid_stock_type"))
 
         cari_kodu = StokService._validate_cari(veri.get("cari_kodu"))
-        kalem = _parse_required_str(veri.get("kalem"), "Odun cinsi")
-        birim = _parse_required_str(veri.get("birim", "Ton"), "Birim")
-        miktar = _parse_positive_float(veri.get("miktar"), "Miktar")
+        kalem = _parse_required_str(veri.get("kalem"), t("validation.field_wood_type"))
+        birim = _parse_required_str(veri.get("birim", "Ton"), t("validation.field_unit"))
+        miktar = _parse_positive_float(veri.get("miktar"), t("validation.field_quantity"))
 
         if tip == "mevcut":
             kayit = db.session.get(MevcutStok, stock_id)
             if not kayit:
-                raise EntityNotFoundError("Mevcut stok kaydı bulunamadı.")
+                raise EntityNotFoundError(t("validation.current_stock_not_found"))
             cakisan = MevcutStok.query.filter(
                 MevcutStok.cari_kodu == cari_kodu,
                 MevcutStok.kalem == kalem,
@@ -237,9 +238,7 @@ class StokService:
                 MevcutStok.id != stock_id,
             ).first()
             if cakisan:
-                raise ValidationError(
-                    "Bu cari, odun cinsi ve birim için zaten başka bir mevcut stok kaydı var."
-                )
+                raise ValidationError(t("validation.duplicate_current_stock"))
             kayit.cari_kodu = cari_kodu
             kayit.kalem = kalem
             kayit.miktar = miktar
@@ -249,7 +248,7 @@ class StokService:
 
         kayit = db.session.get(GelecekStok, stock_id)
         if not kayit:
-            raise EntityNotFoundError("Gelecek stok kaydı bulunamadı.")
+            raise EntityNotFoundError(t("validation.future_stock_not_found"))
         kayit.cari_kodu = cari_kodu
         kayit.kalem = kalem
         kayit.miktar = miktar
@@ -260,7 +259,7 @@ class StokService:
             try:
                 kayit.teslim_tarihi = datetime.strptime(teslim_tarihi_str, "%Y-%m-%d").date()
             except ValueError:
-                raise ValidationError("Teslim tarihi geçersiz (YYYY-AA-GG).")
+                raise ValidationError(t("validation.invalid_delivery_date"))
 
         bildirim = StokBildirim.query.filter(
             StokBildirim.gelecek_stok_id == kayit.id,

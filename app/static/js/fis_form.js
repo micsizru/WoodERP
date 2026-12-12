@@ -26,16 +26,31 @@
             .replace(/'/g, "&#39;");
     }
 
-    function optionlarOlustur(dizi, secilen) {
+    function t(key, params) {
+        if (typeof window.t === "function") {
+            return window.t(key, params);
+        }
+        return key;
+    }
+
+    function tDomain(category, value) {
+        if (typeof window.tDomain === "function") {
+            return window.tDomain(category, value);
+        }
+        return value;
+    }
+
+    function optionlarOlustur(dizi, secilen, domainCategory) {
         const list = [...dizi];
         if (secilen && !list.includes(secilen)) {
             list.unshift(secilen);
         }
         return list
             .map((item) => {
-                const esc = escapeHtml(item);
+                const escVal = escapeHtml(item);
+                const escLabel = escapeHtml(domainCategory ? tDomain(domainCategory, item) : item);
                 const selectedAttr = item === secilen ? "selected" : "";
-                return `<option value="${esc}" ${selectedAttr}>${esc}</option>`;
+                return `<option value="${escVal}" ${selectedAttr}>${escLabel}</option>`;
             })
             .join("");
     }
@@ -95,12 +110,12 @@
 
         const eslesenler = mevcutStokData.filter((s) => s.kalem === seciliAgac);
         if (eslesenler.length > 0) {
-            const ozet = eslesenler.map((s) => `${s.miktar} ${s.birim}`).join(", ");
+            const ozet = eslesenler.map((s) => `${s.miktar} ${tDomain("unit", s.birim)}`).join(", ");
             bilgiElementi.className = "text-success fw-bold mt-1 d-block kalem-stok-bilgi";
-            bilgiElementi.textContent = `Mevcut Stok: ${ozet}`;
+            bilgiElementi.textContent = t("js.stok_current", { summary: ozet });
         } else {
             bilgiElementi.className = "text-muted mt-1 d-block kalem-stok-bilgi";
-            bilgiElementi.textContent = "Mevcut Stok: 0";
+            bilgiElementi.textContent = t("js.stok_zero");
         }
     };
 
@@ -126,37 +141,37 @@
         div.className = "kalem-satiri";
         div.id = `kalem-${idNo}`;
         div.innerHTML = `
-            <span class="kalem-no">Sevk Edilen Odun Cinsi ${idNo}</span>
-            <button type="button" class="btn-sil-kalem" onclick="kalemSil(${idNo})" aria-label="Satır ${idNo} sil">
-                <i class="bi bi-x-lg" aria-hidden="true"></i> Sil
+            <span class="kalem-no">${escapeHtml(t("js.item_title", { num: idNo }))}</span>
+            <button type="button" class="btn-sil-kalem" onclick="kalemSil(${idNo})" aria-label="${escapeHtml(t("js.delete_row_aria", { num: idNo }))}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i> ${escapeHtml(t("js.delete_btn"))}
             </button>
             <div class="row g-2 mt-1">
                 <div class="col-12 col-sm-6 col-md-3">
-                    <label class="form-label" for="kalem-agac-${idNo}">Ağaç Cinsi</label>
-                    <select id="kalem-agac-${idNo}" class="form-select kalem-agac" onchange="stokBilgisiGuncelle(this)">${optionlarOlustur(agacCinsleri, dAgac)}</select>
+                    <label class="form-label" for="kalem-agac-${idNo}">${escapeHtml(t("js.label_wood_type"))}</label>
+                    <select id="kalem-agac-${idNo}" class="form-select kalem-agac" onchange="stokBilgisiGuncelle(this)">${optionlarOlustur(agacCinsleri, dAgac, "wood")}</select>
                     <small class="text-muted mt-1 d-block kalem-stok-bilgi" aria-live="polite"></small>
                 </div>
                 <div class="col-6 col-md-2">
-                    <label class="form-label" for="kalem-cap-${idNo}">Çap</label>
-                    <select id="kalem-cap-${idNo}" class="form-select kalem-cap">${optionlarOlustur(capler, dCap)}</select>
+                    <label class="form-label" for="kalem-cap-${idNo}">${escapeHtml(t("js.label_diameter"))}</label>
+                    <select id="kalem-cap-${idNo}" class="form-select kalem-cap">${optionlarOlustur(capler, dCap, "diameter")}</select>
                 </div>
                 <div class="col-6 col-md-2">
-                    <label class="form-label" for="kalem-miktar-${idNo}">Miktar</label>
+                    <label class="form-label" for="kalem-miktar-${idNo}">${escapeHtml(t("js.label_quantity"))}</label>
                     <input id="kalem-miktar-${idNo}" type="number" class="form-control kalem-miktar" step="0.01" min="0.01" placeholder="0.00" value="${escapeHtml(dMiktar)}">
                 </div>
                 <div class="col-6 col-md-2">
-                    <label class="form-label" for="kalem-birim-${idNo}">Birim</label>
-                    <select id="kalem-birim-${idNo}" class="form-select kalem-birim">${optionlarOlustur(birimler, dBirim)}</select>
+                    <label class="form-label" for="kalem-birim-${idNo}">${escapeHtml(t("js.label_unit"))}</label>
+                    <select id="kalem-birim-${idNo}" class="form-select kalem-birim">${optionlarOlustur(birimler, dBirim, "unit")}</select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <label class="form-label" for="kalem-fiyat-${idNo}">Birim Fiyat (₺)</label>
+                    <label class="form-label" for="kalem-fiyat-${idNo}">${escapeHtml(t("js.label_unit_price"))}</label>
                     <input id="kalem-fiyat-${idNo}" type="number" class="form-control kalem-birim-fiyat" step="0.01" min="0" placeholder="0.00" value="${escapeHtml(dFiyat)}">
                 </div>
                 <div class="col-12 mt-1">
                     <div class="form-check form-switch">
                         <input class="form-check-input kalem-stok-disi" type="checkbox" id="stokDisi-${idNo}" ${dStokDisi ? "checked" : ""}>
                         <label class="form-check-label text-muted small" for="stokDisi-${idNo}">
-                            Stok dışı bırak (Mevcut stoktan düşülmez)
+                            ${escapeHtml(t("js.exclude_stock_label"))}
                         </label>
                     </div>
                 </div>
@@ -185,12 +200,12 @@
 
         if (basarili) {
             header.className = "modal-header bg-success text-white";
-            title.textContent = "İşlem Başarılı";
+            title.textContent = t("js.op_success");
             icon.innerHTML = '<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>';
             if (footer) footer.style.display = "flex";
         } else {
             header.className = "modal-header bg-danger text-white";
-            title.textContent = "Hata";
+            title.textContent = t("js.op_error");
             icon.innerHTML = '<i class="bi bi-x-circle-fill text-danger" aria-hidden="true"></i>';
             if (footer) footer.style.display = "none";
         }
@@ -247,13 +262,13 @@
         }
 
         if (!tarih || !sevkEdenCari || !plakaNo || !sevkYeriFabrika || !sevkYeriFisNo) {
-            modalGoster(false, "Lütfen tüm kamyon ve fiş bilgilerini eksiksiz doldurun.");
+            modalGoster(false, t("js.fill_all_header_fields"));
             return;
         }
 
         const satirlar = document.querySelectorAll(".kalem-satiri");
         if (satirlar.length === 0) {
-            modalGoster(false, "Lütfen en az bir odun cinsi satırı ekleyin.");
+            modalGoster(false, t("js.add_at_least_one_item"));
             return;
         }
 
@@ -267,7 +282,7 @@
             const stokDisi = satir.querySelector(".kalem-stok-disi").checked;
 
             if (isNaN(miktar) || miktar <= 0 || isNaN(birimFiyat) || birimFiyat < 0) {
-                modalGoster(false, "Lütfen tüm satırlarda geçerli miktar (> 0) ve birim fiyat (>= 0) girin.");
+                modalGoster(false, t("js.invalid_item_numbers"));
                 return;
             }
 
@@ -284,7 +299,7 @@
         const btn = document.getElementById("btnKaydet");
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Kaydediliyor...';
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${escapeHtml(t("js.saving"))}`;
 
         try {
             const res = await fetch(submitUrl, {
@@ -309,17 +324,17 @@
             const data = contentType.includes("application/json") ? await res.json() : null;
 
             if (!res.ok || !data) {
-                modalGoster(false, data?.mesaj || `Sunucu hatası (HTTP ${res.status}).`);
+                modalGoster(false, data?.mesaj || t("js.server_error_http", { status: res.status }));
                 return;
             }
 
             if (data.durum === "basarili") {
                 modalGoster(true, data.mesaj);
             } else {
-                modalGoster(false, data.mesaj || "İşlem başarısız.");
+                modalGoster(false, data.mesaj || t("js.op_failed"));
             }
         } catch (err) {
-            modalGoster(false, "Sunucuya bağlanırken bir hata oluştu.");
+            modalGoster(false, t("js.connection_error"));
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalHtml;

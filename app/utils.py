@@ -3,6 +3,7 @@ from datetime import datetime, date, timedelta
 from dateutil.relativedelta import relativedelta
 import pytz
 from app.exceptions import ValidationError
+from app.i18n import t
 
 
 def get_istanbul_time():
@@ -54,7 +55,7 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
             yil = int(filtre.split("_")[1])
             return date(yil, 1, 1), date(yil, 12, 31)
         except (IndexError, ValueError):
-            raise ValidationError("Geçersiz yıl filtresi.")
+            raise ValidationError(t("validation.invalid_year_filter"))
 
     if filtre.startswith("ay_"):
         try:
@@ -63,7 +64,7 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
             son_gun = calendar.monthrange(yil, ay)[1]
             return date(yil, ay, 1), date(yil, ay, son_gun)
         except (IndexError, ValueError, calendar.IllegalMonthError):
-            raise ValidationError("Geçersiz ay filtresi.")
+            raise ValidationError(t("validation.invalid_month_filter"))
 
     if filtre.startswith("hafta_"):
         try:
@@ -73,7 +74,7 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
                 raise ValueError("Hafta numarası 1 veya büyük olmalıdır.")
             son_gun = calendar.monthrange(yil, ay)[1]
         except (IndexError, ValueError, calendar.IllegalMonthError):
-            raise ValidationError("Geçersiz hafta filtresi.")
+            raise ValidationError(t("validation.invalid_week_filter"))
 
         ayin_ilk_gunu = date(yil, ay, 1)
         ayin_sonu = date(yil, ay, son_gun)
@@ -84,23 +85,23 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
 
         hafta_baslangic = ilk_pazar + timedelta(days=1) + timedelta(weeks=hafta_no - 2)
         if hafta_baslangic > ayin_sonu:
-            raise ValidationError("Seçilen ay içinde bu hafta numarası bulunmuyor.")
+            raise ValidationError(t("validation.week_not_in_month"))
         hafta_bitis = min(hafta_baslangic + timedelta(days=6), ayin_sonu)
         return hafta_baslangic, hafta_bitis
 
     if filtre == "ozel":
         if not baslangic_str or not bitis_str:
-            raise ValidationError("Özel tarih aralığı için başlangıç ve bitiş tarihleri zorunludur.")
+            raise ValidationError(t("validation.custom_dates_required"))
         try:
             baslangic = datetime.strptime(baslangic_str, "%Y-%m-%d").date()
             bitis = datetime.strptime(bitis_str, "%Y-%m-%d").date()
         except ValueError:
-            raise ValidationError("Tarih formatı YYYY-AA-GG olmalıdır.")
+            raise ValidationError(t("validation.invalid_date_format"))
         if baslangic > bitis:
-            raise ValidationError("Başlangıç tarihi bitiş tarihinden büyük olamaz.")
+            raise ValidationError(t("validation.start_after_end"))
         return baslangic, bitis
 
-    raise ValidationError(f"Tanımsız rapor filtresi: {filtre}")
+    raise ValidationError(t("validation.unknown_report_filter", filter=filtre))
 
 
 def yeni_firma_kodu_uret(tur, Cari, Fabrika):

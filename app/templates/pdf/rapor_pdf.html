@@ -16,28 +16,28 @@
 <div id="rapor-pdf-container">
     <div class="header">
         <h1>WoodERP</h1>
-        <h3>Genel Sevkiyat Raporu</h3>
+        <h3>{{ t('pdf.report_subtitle') }}</h3>
     </div>
 
     <div class="filter-info">
-        Kapsam: {{ baslangic if baslangic else 'Tümü' }} - {{ bitis if bitis else 'Tümü' }}<br>
-        Cari: {{ cari_isim }} | Fabrika: {{ fabrika_isim }}
+        {{ t('pdf.scope_label') }} {{ baslangic if baslangic else t('common.all') }} - {{ bitis if bitis else t('common.all') }}<br>
+        {{ t('pdf.cari_label') }} {{ cari_isim }} | {{ t('pdf.fabrika_label') }} {{ fabrika_isim }}
     </div>
 
     <table class="items-table">
         <thead>
             <tr>
-                <th>Fiş No</th>
-                <th>Tarih</th>
-                <th>Cari</th>
-                <th>Fabrika</th>
-                <th>Plaka</th>
-                <th>Cins</th>
-                <th>Çap</th>
-                <th>Miktar</th>
-                <th>Birim</th>
-                <th>Fiyat</th>
-                <th>Toplam</th>
+                <th>{{ t('pdf.col_fis_no') }}</th>
+                <th>{{ t('pdf.col_date') }}</th>
+                <th>{{ t('pdf.col_cari') }}</th>
+                <th>{{ t('pdf.col_fabrika') }}</th>
+                <th>{{ t('pdf.col_plate') }}</th>
+                <th>{{ t('pdf.col_wood') }}</th>
+                <th>{{ t('pdf.col_diameter') }}</th>
+                <th>{{ t('pdf.col_qty') }}</th>
+                <th>{{ t('pdf.col_unit') }}</th>
+                <th>{{ t('pdf.col_price') }}</th>
+                <th>{{ t('pdf.col_total') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -48,10 +48,10 @@
                 <td>{{ res.cari }}</td>
                 <td>{{ res.fabrika }}</td>
                 <td>{{ res.plaka_no }}</td>
-                <td>{{ res.agac_cinsi }}</td>
-                <td>{{ res.cap }}</td>
+                <td>{{ t_domain('wood', res.agac_cinsi) }}</td>
+                <td>{{ t_domain('diameter', res.cap) }}</td>
                 <td>{{ "%.2f"|format(res.miktar) }}</td>
-                <td>{{ res.birim }}</td>
+                <td>{{ t_domain('unit', res.birim) }}</td>
                 <td>{{ "%.2f"|format(res.birim_fiyat) }}</td>
                 <td style="font-weight: bold;">{{ "%.2f"|format(res.toplam_tutar) }}</td>
             </tr>
@@ -59,13 +59,13 @@
         </tbody>
         <tfoot>
             <tr style="font-weight: bold; background-color: #eee;">
-                <td colspan="10" style="text-align: right; padding: 10px;">Genel Rapor Toplamı:</td>
+                <td colspan="10" style="text-align: right; padding: 10px;">{{ t('pdf.report_grand_total') }}</td>
                 <td style="text-align: center; padding: 10px;">{{ "%.2f"|format(toplam_genel) }} ₺</td>
             </tr>
         </tfoot>
     </table>
 
     <div class="footer">
-        Oluşturma Tarihi: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
+        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
     </div>
 </div>

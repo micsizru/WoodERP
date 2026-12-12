@@ -2,6 +2,7 @@ from datetime import timedelta
 from sqlalchemy import case, func
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
+from app.i18n import t
 from app.models import Cari, Fabrika, Fis, FisDetayi
 from app.utils import istanbul_today, yeni_firma_kodu_uret
 
@@ -11,7 +12,7 @@ def _resolve_model(tur: str):
         return Cari
     if tur == "fabrika":
         return Fabrika
-    raise ValidationError("Geçersiz kart türü. 'cari' veya 'fabrika' olmalıdır.")
+    raise ValidationError(t("validation.invalid_kart_type"))
 
 
 class KartlarService:
@@ -22,7 +23,7 @@ class KartlarService:
         Arşivlenmiş fişleri ve gelecek tarihli fişleri bugünün ötesine saymaz.
         """
         if tip not in ("cari", "fabrika"):
-            raise ValidationError("Geçersiz hacim tipi.")
+            raise ValidationError(t("validation.invalid_volume_type"))
 
         bugun = istanbul_today()
         bu_ay_baslangic = bugun.replace(day=1)
@@ -74,11 +75,11 @@ class KartlarService:
 
         firma_adi = (data.get("firma_adi") or "").strip()
         if not firma_adi:
-            raise ValidationError("Firma adı zorunludur.")
+            raise ValidationError(t("validation.required", field=t("validation.field_company_name")))
 
         mevcut = Model.query.filter_by(firma_adi=firma_adi, aktif_mi=True).first()
         if mevcut:
-            raise ValidationError(f"Bu firma adı zaten mevcut: {firma_adi}")
+            raise ValidationError(t("validation.duplicate_company", name=firma_adi))
 
         yeni_kod = yeni_firma_kodu_uret(tur, Cari, Fabrika)
 
@@ -101,11 +102,11 @@ class KartlarService:
         Model = _resolve_model(tur)
         kart = db.session.get(Model, firma_kodu)
         if not kart:
-            raise EntityNotFoundError("Kart bulunamadı.")
+            raise EntityNotFoundError(t("validation.kart_not_found"))
 
         yeni_ad = (data.get("firma_adi") or "").strip()
         if not yeni_ad:
-            raise ValidationError("Firma adı zorunludur.")
+            raise ValidationError(t("validation.required", field=t("validation.field_company_name")))
 
         mevcut = Model.query.filter(
             Model.firma_adi == yeni_ad,
@@ -113,7 +114,7 @@ class KartlarService:
             Model.aktif_mi.is_(True),
         ).first()
         if mevcut:
-            raise ValidationError(f"Bu firma adı başka bir kayıtta kullanılıyor: {yeni_ad}")
+            raise ValidationError(t("validation.duplicate_company_other", name=yeni_ad))
 
         kart.firma_adi = yeni_ad
         kart.vergi_dairesi = (data.get("vergi_dairesi") or "").strip()
@@ -130,6 +131,6 @@ class KartlarService:
         Model = _resolve_model(tur)
         kart = db.session.get(Model, firma_kodu)
         if not kart:
-            raise EntityNotFoundError("Kart bulunamadı.")
+            raise EntityNotFoundError(t("validation.kart_not_found"))
         kart.aktif_mi = False
         db.session.commit()

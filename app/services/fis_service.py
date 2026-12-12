@@ -3,30 +3,31 @@ from datetime import datetime
 import math
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
+from app.i18n import t
 from app.models import Cari, Fabrika, Fis, FisDetayi, MevcutStok, StokBildirim
 from app.utils import istanbul_today
 
 
 def _parse_float(value, field_label: str, allow_zero: bool = False) -> float:
     if value is None or (isinstance(value, str) and not value.strip()):
-        raise ValidationError(f"{field_label} zorunludur.")
+        raise ValidationError(t("validation.required", field=field_label))
     try:
         raw = str(value).strip().replace(",", ".")
         num = float(raw)
     except (TypeError, ValueError):
-        raise ValidationError(f"{field_label} geçerli bir sayı olmalıdır.")
+        raise ValidationError(t("validation.must_be_valid_number", field=field_label))
     if not math.isfinite(num):
-        raise ValidationError(f"{field_label} geçerli sonlu bir sayı olmalıdır.")
+        raise ValidationError(t("validation.must_be_finite_number", field=field_label))
     if allow_zero and num < 0:
-        raise ValidationError(f"{field_label} negatif olamaz.")
+        raise ValidationError(t("validation.must_not_be_negative", field=field_label))
     if not allow_zero and num <= 0:
-        raise ValidationError(f"{field_label} sıfırdan büyük olmalıdır.")
+        raise ValidationError(t("validation.must_be_positive", field=field_label))
     return num
 
 
 def _require_non_empty_str(value, field_label: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise ValidationError(f"{field_label} zorunludur.")
+        raise ValidationError(t("validation.required", field=field_label))
     return value.strip()
 
 
@@ -36,7 +37,7 @@ class FisService:
     @staticmethod
     def _validate_and_parse_fis_payload(veri) -> dict:
         if not isinstance(veri, dict):
-            raise ValidationError("Geçersiz JSON gövdesi.")
+            raise ValidationError(t("validation.invalid_json_body"))
 
         tarih_str = veri.get("tarih")
         if tarih_str is None or (isinstance(tarih_str, str) and not tarih_str.strip()):
@@ -45,40 +46,46 @@ class FisService:
             try:
                 tarih = datetime.strptime(str(tarih_str).strip(), "%Y-%m-%d").date()
             except ValueError:
-                raise ValidationError("Tarih formatı YYYY-AA-GG olmalıdır.")
+                raise ValidationError(t("validation.invalid_date_format"))
 
-        sevk_eden_cari = _require_non_empty_str(veri.get("sevk_eden_cari"), "Sevk eden cari")
+        sevk_eden_cari = _require_non_empty_str(
+            veri.get("sevk_eden_cari"), t("validation.field_cari")
+        )
         sevk_yeri_fabrika = _require_non_empty_str(
-            veri.get("sevk_yeri_fabrika"), "Sevk yeri fabrika"
+            veri.get("sevk_yeri_fabrika"), t("validation.field_fabrika")
         )
         sevk_yeri_fis_no = _require_non_empty_str(
-            veri.get("sevk_yeri_fis_no"), "Sevkiyat fiş no"
+            veri.get("sevk_yeri_fis_no"), t("validation.field_shipping_fis_no")
         )
-        plaka_no = _require_non_empty_str(veri.get("plaka_no"), "Plaka no")
+        plaka_no = _require_non_empty_str(veri.get("plaka_no"), t("validation.field_plate_no"))
 
         cari_kodu = (veri.get("cari_kodu") or "").strip() or None
         if cari_kodu and not db.session.get(Cari, cari_kodu):
-            raise ValidationError("Seçilen cari kartı bulunamadı.")
+            raise ValidationError(t("validation.cari_not_found"))
 
         fabrika_kodu = (veri.get("fabrika_kodu") or "").strip() or None
         if fabrika_kodu and not db.session.get(Fabrika, fabrika_kodu):
-            raise ValidationError("Seçilen fabrika kartı bulunamadı.")
+            raise ValidationError(t("validation.fabrika_not_found"))
 
         kalemler_raw = veri.get("kalemler")
         if not isinstance(kalemler_raw, list) or not kalemler_raw:
-            raise ValidationError("En az bir kalem satırı eklemelisiniz.")
+            raise ValidationError(t("validation.at_least_one_item"))
 
         parsed_kalemler = []
         for idx, k in enumerate(kalemler_raw, start=1):
             if not isinstance(k, dict):
-                raise ValidationError(f"{idx}. kalem satırı geçersiz.")
-            agac_cinsi = _require_non_empty_str(k.get("agac_cinsi"), f"{idx}. satır ağaç cinsi")
-            birim = _require_non_empty_str(k.get("birim"), f"{idx}. satır birim")
+                raise ValidationError(t("validation.invalid_item_row", idx=idx))
+            agac_cinsi = _require_non_empty_str(
+                k.get("agac_cinsi"), t("validation.row_wood_type", idx=idx)
+            )
+            birim = _require_non_empty_str(k.get("birim"), t("validation.row_unit", idx=idx))
             cap_val = k.get("cap")
             cap = str(cap_val).strip() if cap_val and str(cap_val).strip() else "-"
-            miktar = _parse_float(k.get("miktar"), f"{idx}. satır miktar", allow_zero=False)
+            miktar = _parse_float(
+                k.get("miktar"), t("validation.row_quantity", idx=idx), allow_zero=False
+            )
             birim_fiyat = _parse_float(
-                k.get("birim_fiyat"), f"{idx}. satır birim fiyat", allow_zero=True
+                k.get("birim_fiyat"), t("validation.row_unit_price", idx=idx), allow_zero=True
             )
             stok_disi = bool(k.get("stok_disi_birak", False))
 
@@ -216,7 +223,7 @@ class FisService:
     def update_fis(fis_id: int, veri):
         fis = db.session.get(Fis, fis_id)
         if not fis:
-            raise EntityNotFoundError("Fiş bulunamadı.")
+            raise EntityNotFoundError(t("validation.fis_not_found"))
 
         parsed = FisService._validate_and_parse_fis_payload(veri)
         eski_cari_kodu = fis.cari_kodu
@@ -250,7 +257,7 @@ class FisService:
         """Fişi listeden gizler (soft delete); stok ve bildirim geçmişi korunur."""
         fis = db.session.get(Fis, fis_id)
         if not fis:
-            raise EntityNotFoundError("Fiş bulunamadı.")
+            raise EntityNotFoundError(t("validation.fis_not_found"))
         fis.aktif_mi = False
         db.session.commit()
 
@@ -259,7 +266,7 @@ class FisService:
         """Arşivlenmiş fişi tekrar aktif listeye alır."""
         fis = db.session.get(Fis, fis_id)
         if not fis:
-            raise EntityNotFoundError("Fiş bulunamadı.")
+            raise EntityNotFoundError(t("validation.fis_not_found"))
         fis.aktif_mi = True
         db.session.commit()
 
@@ -268,7 +275,7 @@ class FisService:
         """Fişi kalıcı olarak siler ve onaylanmış stok düşümlerini geri alır."""
         fis = db.session.get(Fis, fis_id)
         if not fis:
-            raise EntityNotFoundError("Fiş bulunamadı.")
+            raise EntityNotFoundError(t("validation.fis_not_found"))
         FisService.stoklari_geri_al(fis.id, fis.cari_kodu)
         db.session.delete(fis)
         db.session.commit()

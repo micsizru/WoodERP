@@ -1,87 +1,87 @@
 {% extends "layouts/base.html" %}
-{% block title %}Fiş Detayı #{{ fis.id }} – WoodERP{% endblock %}
+{% block title %}{{ t('fis.detail_title', id=fis.id) }}{% endblock %}
 
 {% block content %}
 <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h1 class="h2">
-        <i class="bi bi-receipt me-2" aria-hidden="true"></i>Fiş Detayı #{{ fis.id }}
+        <i class="bi bi-receipt me-2" aria-hidden="true"></i>{{ t('fis.detail_header', id=fis.id) }}
         {% if not fis.aktif_mi %}
-        <span class="badge bg-secondary ms-2 fs-6">Arşivlendi</span>
+        <span class="badge bg-secondary ms-2 fs-6">{{ t('fis.archived_pill') }}</span>
         {% endif %}
     </h1>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ url_for('fis.fisleri_goruntule', arsiv=0 if fis.aktif_mi else 1) }}" class="btn btn-ma-outline">
-            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Geri
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.back') }}
         </a>
         <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-ma-info-subtle">
-            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Düzenle
+            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> {{ t('common.edit') }}
         </a>
         <button type="button" class="btn btn-ma-danger" data-bs-toggle="modal" data-bs-target="#silModal">
-            <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i> Arşivle / Sil
+            <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i> {{ t('fis.archive_or_delete_btn') }}
         </button>
     </div>
 </div>
 
 <div class="form-section">
-    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>Kamyon / Fiş Bilgileri</h2>
+    <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>{{ t('fis.truck_info_title') }}</h2>
     <div class="detail-grid">
         <div class="detail-item">
-            <div class="detail-label">Tarih</div>
+            <div class="detail-label">{{ t('fis.label_date') }}</div>
             <div class="detail-value">{{ fis.tarih.strftime('%d.%m.%Y') }}</div>
         </div>
         <div class="detail-item">
-            <div class="detail-label">Sevk Eden Cari</div>
+            <div class="detail-label">{{ t('fis.label_cari') }}</div>
             <div class="detail-value">
                 {{ fis.guncel_sevk_eden_cari }}
                 {% if fis.cari_kodu %}<span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.cari_kodu }}</span>{% endif %}
             </div>
         </div>
         <div class="detail-item">
-            <div class="detail-label">Sevk Yeri / Fabrika</div>
+            <div class="detail-label">{{ t('fis.label_fabrika') }}</div>
             <div class="detail-value">
                 {{ fis.guncel_sevk_yeri_fabrika }}
                 {% if fis.fabrika_kodu %}<span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.fabrika_kodu }}</span>{% endif %}
             </div>
         </div>
         <div class="detail-item">
-            <div class="detail-label">Sevkiyat Fiş No</div>
+            <div class="detail-label">{{ t('fis.shipping_fis_no_label') }}</div>
             <div class="detail-value">{{ fis.sevk_yeri_fis_no }}</div>
         </div>
         <div class="detail-item">
-            <div class="detail-label">Plaka No</div>
+            <div class="detail-label">{{ t('fis.label_plate') }}</div>
             <div class="detail-value">{{ fis.plaka_no }}</div>
         </div>
         <div class="detail-item" style="background: rgba(27,94,32,0.07);">
-            <div class="detail-label">Genel Toplam</div>
+            <div class="detail-label">{{ t('fis.grand_total_label') }}</div>
             <div class="detail-value text-success">₺ {{ '{:,.2f}'.format(genel_toplam) }}</div>
         </div>
     </div>
 </div>
 
 <div class="form-section">
-    <h2 class="form-section-title h5"><i class="bi bi-list-check me-2" aria-hidden="true"></i>Sevk Edilen Odun Cinsi (Satır {{ fis.detaylar|length }})</h2>
+    <h2 class="form-section-title h5"><i class="bi bi-list-check me-2" aria-hidden="true"></i>{{ t('fis.items_count_title', count=fis.detaylar|length) }}</h2>
     {% if fis.detaylar %}
     <div class="table-responsive">
         <table class="table table-ma table-hover mb-0">
             <thead>
                 <tr>
                     <th scope="col">#</th>
-                    <th scope="col">Ağaç Cinsi</th>
-                    <th scope="col">Çap</th>
-                    <th scope="col">Miktar</th>
-                    <th scope="col">Birim</th>
-                    <th scope="col">Birim Fiyat</th>
-                    <th scope="col">Toplam Tutar</th>
+                    <th scope="col">{{ t('fis.col_wood_type') }}</th>
+                    <th scope="col">{{ t('fis.col_diameter') }}</th>
+                    <th scope="col">{{ t('fis.col_quantity') }}</th>
+                    <th scope="col">{{ t('fis.col_unit') }}</th>
+                    <th scope="col">{{ t('fis.col_unit_price') }}</th>
+                    <th scope="col">{{ t('fis.col_total_amount') }}</th>
                 </tr>
             </thead>
             <tbody>
                 {% for d in fis.detaylar %}
                 <tr>
                     <td>{{ loop.index }}</td>
-                    <td>{{ d.agac_cinsi }}</td>
-                    <td>{{ d.cap }}</td>
+                    <td>{{ t_domain('wood', d.agac_cinsi) }}</td>
+                    <td>{{ t_domain('diameter', d.cap) }}</td>
                     <td>{{ d.miktar }}</td>
-                    <td>{{ d.birim }}</td>
+                    <td>{{ t_domain('unit', d.birim) }}</td>
                     <td>₺ {{ '{:,.2f}'.format(d.birim_fiyat) }}</td>
                     <td><strong>₺ {{ '{:,.2f}'.format(d.toplam_tutar) }}</strong></td>
                 </tr>
@@ -89,14 +89,14 @@
             </tbody>
             <tfoot>
                 <tr style="background: rgba(27,94,32,0.06);">
-                    <td colspan="6" class="text-end fw-bold">Genel Toplam:</td>
+                    <td colspan="6" class="text-end fw-bold">{{ t('fis.grand_total_colon') }}</td>
                     <td class="fw-bold text-success fs-5">₺ {{ '{:,.2f}'.format(genel_toplam) }}</td>
                 </tr>
             </tfoot>
         </table>
     </div>
     {% else %}
-    <div class="text-muted text-center py-4">Bu fişe ait kalem bulunmuyor.</div>
+    <div class="text-muted text-center py-4">{{ t('fis.no_items_in_fis') }}</div>
     {% endif %}
 </div>
 
@@ -105,40 +105,40 @@
         <div class="modal-content" style="border-radius:16px; border:none; overflow:hidden;">
             <div class="modal-header" style="background:var(--ma-danger); color:#fff; border:none;">
                 <h3 class="modal-title h5 fw-bold" id="silModalLabel">
-                    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>Fiş İşlemi (#{{ fis.id }})
+                    <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>{{ t('fis.delete_modal_title_with_id', id=fis.id) }}
                 </h3>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
             </div>
             <div class="modal-body py-4 text-center">
                 <p class="mb-2 fs-6">
-                    <strong>#{{ fis.id }}</strong> numaralı fiş için yapmak istediğiniz işlemi seçin:
+                    <strong>#{{ fis.id }}</strong> {{ t('fis.delete_modal_detail_prompt') }}
                 </p>
                 <p class="text-muted small mb-0">
-                    <strong>Arşivle:</strong> Fişi listeden gizler; stok ve bildirim geçmişine dokunmaz.<br>
-                    <strong>Kalıcı Sil:</strong> Fişi siler ve onaylanmış stok düşümlerini geri iade eder.
+                    <strong>{{ t('fis.delete_modal_archive_label') }}</strong> {{ t('fis.delete_modal_detail_archive_desc') }}<br>
+                    <strong>{{ t('fis.delete_modal_perm_label') }}</strong> {{ t('fis.delete_modal_perm_desc') }}
                 </p>
             </div>
             <div class="modal-footer border-0 justify-content-center flex-wrap gap-2 pb-4">
-                <button type="button" class="btn btn-ma-outline px-3" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-ma-outline px-3" data-bs-dismiss="modal">{{ t('common.give_up') }}</button>
                 {% if fis.aktif_mi %}
                 <form method="POST" action="{{ url_for('fis.fis_arsivle', fis_id=fis.id) }}" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-secondary px-3">
-                        <i class="bi bi-archive-fill me-1" aria-hidden="true"></i>Arşivle
+                        <i class="bi bi-archive-fill me-1" aria-hidden="true"></i>{{ t('fis.btn_archive') }}
                     </button>
                 </form>
                 {% else %}
                 <form method="POST" action="{{ url_for('fis.fis_geri_yukle', fis_id=fis.id) }}" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-success px-3">
-                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Geri Yükle
+                        <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>{{ t('fis.btn_restore') }}
                     </button>
                 </form>
                 {% endif %}
                 <form method="POST" action="{{ url_for('fis.fis_sil', fis_id=fis.id) }}" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-ma-danger px-3">
-                        <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i>Kalıcı Sil &amp; Stoğu Geri Al
+                        <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i>{{ t('fis.btn_perm_delete') }}
                     </button>
                 </form>
             </div>

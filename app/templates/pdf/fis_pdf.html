@@ -18,42 +18,42 @@
 <div id="fis-pdf-container">
     <div class="header">
         <h1>WoodERP</h1>
-        <h3>Sevkiyat Fişi Bilgileri</h3>
+        <h3>{{ t('pdf.fis_subtitle') }}</h3>
     </div>
 
     <table class="info-table">
         <tr>
-            <td class="info-label">Fiş No:</td><td>#{{ fis.id }}</td>
-            <td class="info-label">Tarih:</td><td>{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
+            <td class="info-label">{{ t('pdf.fis_no_colon') }}</td><td>#{{ fis.id }}</td>
+            <td class="info-label">{{ t('pdf.date_colon') }}</td><td>{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
         </tr>
         <tr>
-            <td class="info-label">Sevk Eden Cari:</td><td>{{ fis.guncel_sevk_eden_cari }}</td>
-            <td class="info-label">Plaka No:</td><td>{{ fis.plaka_no }}</td>
+            <td class="info-label">{{ t('pdf.cari_colon') }}</td><td>{{ fis.guncel_sevk_eden_cari }}</td>
+            <td class="info-label">{{ t('pdf.plate_colon') }}</td><td>{{ fis.plaka_no }}</td>
         </tr>
         <tr>
-            <td class="info-label">S. Yeri / Fabrika:</td><td>{{ fis.guncel_sevk_yeri_fabrika }}</td>
-            <td class="info-label">S. Yeri Fiş No:</td><td>{{ fis.sevk_yeri_fis_no }}</td>
+            <td class="info-label">{{ t('pdf.fabrika_colon') }}</td><td>{{ fis.guncel_sevk_yeri_fabrika }}</td>
+            <td class="info-label">{{ t('pdf.shipping_fis_no_colon') }}</td><td>{{ fis.sevk_yeri_fis_no }}</td>
         </tr>
     </table>
 
     <table class="items-table">
         <thead>
             <tr>
-                <th>Ağaç Cinsi</th>
-                <th>Çap</th>
-                <th>Miktar</th>
-                <th>Birim</th>
-                <th>Birim Fiyat</th>
-                <th>Toplam Tutar</th>
+                <th>{{ t('fis.col_wood_type') }}</th>
+                <th>{{ t('fis.col_diameter') }}</th>
+                <th>{{ t('fis.col_quantity') }}</th>
+                <th>{{ t('fis.col_unit') }}</th>
+                <th>{{ t('fis.col_unit_price') }}</th>
+                <th>{{ t('fis.col_total_amount') }}</th>
             </tr>
         </thead>
         <tbody>
             {% for d in fis.detaylar %}
             <tr {% if loop.index0 % 2 == 1 %}class="zebra-row"{% endif %}>
-                <td>{{ d.agac_cinsi }}</td>
-                <td>{{ d.cap }}</td>
+                <td>{{ t_domain('wood', d.agac_cinsi) }}</td>
+                <td>{{ t_domain('diameter', d.cap) }}</td>
                 <td>{{ "%.2f"|format(d.miktar) }}</td>
-                <td>{{ d.birim }}</td>
+                <td>{{ t_domain('unit', d.birim) }}</td>
                 <td>{{ "%.2f"|format(d.birim_fiyat) }} ₺</td>
                 <td>{{ "%.2f"|format(d.toplam_tutar) }} ₺</td>
             </tr>
@@ -61,13 +61,13 @@
         </tbody>
         <tfoot>
             <tr style="font-weight: bold; background-color: #eee;">
-                <td colspan="5" style="text-align: right; padding: 10px;">Genel Toplam:</td>
+                <td colspan="5" style="text-align: right; padding: 10px;">{{ t('fis.grand_total_colon') }}</td>
                 <td style="text-align: center; padding: 10px;">{{ "%.2f"|format(genel_toplam) }} ₺</td>
             </tr>
         </tfoot>
     </table>
 
     <div class="footer">
-        Oluşturma Tarihi: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
+        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
     </div>
 </div>

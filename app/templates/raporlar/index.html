@@ -1,15 +1,15 @@
 {% extends "layouts/base.html" %}
-{% block title %}Rapor Merkezi – WoodERP{% endblock %}
+{% block title %}{{ t('raporlar.title') }}{% endblock %}
 
 {% block content %}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h1 class="h2"><i class="bi bi-bar-chart-line-fill me-2" aria-hidden="true"></i>Rapor Sorgulama Merkezi</h1>
+    <h1 class="h2"><i class="bi bi-bar-chart-line-fill me-2" aria-hidden="true"></i>{{ t('raporlar.header') }}</h1>
     <div class="d-flex gap-2">
         <button type="button" class="btn btn-ma-primary btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'excel')">
-            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Tümünü Excel İndir
+            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.download_all_excel') }}
         </button>
         <button type="button" class="btn btn-ma-danger btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'pdf')">
-            <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>Tümünü PDF İndir
+            <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.download_all_pdf') }}
         </button>
     </div>
 </div>
@@ -20,35 +20,35 @@
 <div class="form-section mb-4">
     <div class="d-flex align-items-center gap-2 mb-3">
         <span class="report-step-badge">1</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">Firma Filtresi <span class="text-muted fw-normal small">(İsteğe bağlı)</span></h2>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step1_title') }} <span class="text-muted fw-normal small">{{ t('raporlar.optional_label') }}</span></h2>
     </div>
     <div class="row g-3">
         <div class="col-12 col-md-6">
-            <label class="form-label fw-bold small" for="filter-cari">Sevk Eden Cari</label>
+            <label class="form-label fw-bold small" for="filter-cari">{{ t('fis.label_cari') }}</label>
             <select class="form-select" id="filter-cari" onchange="toggleManualInput('filter-cari')">
-                <option value="">-- Tüm Cariler --</option>
+                <option value="">{{ t('raporlar.all_cariler') }}</option>
                 {% for c in cariler %}
                 <option value="{{ c.firma_kodu }}">{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
                 {% endfor %}
-                <option value="other">-- Diğer / Manuel İsim Ara --</option>
+                <option value="other">{{ t('raporlar.manual_search_option') }}</option>
             </select>
             <div class="mt-2" id="filter-cari-manual-container" style="display:none;">
-                <label for="filter-cari-manual" class="visually-hidden">Manuel cari adı</label>
-                <input type="text" class="form-control form-control-sm" id="filter-cari-manual" placeholder="Manuel cari adı girin...">
+                <label for="filter-cari-manual" class="visually-hidden">{{ t('raporlar.manual_cari_sr') }}</label>
+                <input type="text" class="form-control form-control-sm" id="filter-cari-manual" placeholder="{{ t('raporlar.manual_cari_placeholder') }}">
             </div>
         </div>
         <div class="col-12 col-md-6">
-            <label class="form-label fw-bold small" for="filter-fabrika">Sevk Yeri / Fabrika</label>
+            <label class="form-label fw-bold small" for="filter-fabrika">{{ t('fis.label_fabrika') }}</label>
             <select class="form-select" id="filter-fabrika" onchange="toggleManualInput('filter-fabrika')">
-                <option value="">-- Tüm Fabrikalar --</option>
+                <option value="">{{ t('raporlar.all_fabrikalar') }}</option>
                 {% for f in fabrikalar %}
                 <option value="{{ f.firma_kodu }}">{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
                 {% endfor %}
-                <option value="other">-- Diğer / Manuel İsim Ara --</option>
+                <option value="other">{{ t('raporlar.manual_search_option') }}</option>
             </select>
             <div class="mt-2" id="filter-fabrika-manual-container" style="display:none;">
-                <label for="filter-fabrika-manual" class="visually-hidden">Manuel fabrika adı</label>
-                <input type="text" class="form-control form-control-sm" id="filter-fabrika-manual" placeholder="Manuel fabrika adı girin...">
+                <label for="filter-fabrika-manual" class="visually-hidden">{{ t('raporlar.manual_fabrika_sr') }}</label>
+                <input type="text" class="form-control form-control-sm" id="filter-fabrika-manual" placeholder="{{ t('raporlar.manual_fabrika_placeholder') }}">
             </div>
         </div>
     </div>
@@ -58,17 +58,17 @@
 <div class="form-section mb-4">
     <div class="d-flex align-items-center gap-2 mb-3">
         <span class="report-step-badge">2</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">Hızlı Dönem Seçimi</h2>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step2_title') }}</h2>
     </div>
     <div class="row g-2">
         {% set hizli_filtreler = [
-            ('bugun', 'Bugün', 'bi-calendar-day'),
-            ('son_3_gun', 'Son 3 Gün', 'bi-calendar3'),
-            ('son_hafta', 'Son 7 Gün', 'bi-calendar-week'),
-            ('bu_hafta', 'Bu Hafta', 'bi-calendar2-week'),
-            ('onceki_hafta', 'Önceki Hafta', 'bi-calendar2-minus'),
-            ('son_ay', 'Son 1 Ay', 'bi-calendar-month'),
-            ('tumu', 'Filtreli Tümü', 'bi-collection')
+            ('bugun', t('raporlar.quick_today'), 'bi-calendar-day'),
+            ('son_3_gun', t('raporlar.quick_last_3_days'), 'bi-calendar3'),
+            ('son_hafta', t('raporlar.quick_last_week'), 'bi-calendar-week'),
+            ('bu_hafta', t('raporlar.quick_this_week'), 'bi-calendar2-week'),
+            ('onceki_hafta', t('raporlar.quick_prev_week'), 'bi-calendar2-minus'),
+            ('son_ay', t('raporlar.quick_last_month'), 'bi-calendar-month'),
+            ('tumu', t('raporlar.quick_all_filtered'), 'bi-collection')
         ] %}
         {% for kod, etiket, ikon in hizli_filtreler %}
         <div class="col-6 col-sm-4 col-lg-3">
@@ -81,12 +81,12 @@
                 <ul class="dropdown-menu shadow w-100 border-0 rounded-3">
                     <li>
                         <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'excel')">
-                            <i class="bi bi-file-earmark-excel-fill text-success me-2" aria-hidden="true"></i>Excel İndir
+                            <i class="bi bi-file-earmark-excel-fill text-success me-2" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
                         </button>
                     </li>
                     <li>
                         <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'pdf')">
-                            <i class="bi bi-filetype-pdf text-danger me-2" aria-hidden="true"></i>PDF İndir
+                            <i class="bi bi-filetype-pdf text-danger me-2" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
                         </button>
                     </li>
                 </ul>
@@ -100,28 +100,28 @@
 <div class="form-section mb-4">
     <div class="d-flex align-items-center gap-2 mb-3">
         <span class="report-step-badge">3</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">Detaylı Dönem Seçici</h2>
+        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step3_title') }}</h2>
     </div>
 
     <ul class="nav nav-pills nav-fill gap-2 bg-light p-2 rounded-3 mb-4 report-mode-tabs" id="raporModeTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-ay-btn" data-bs-toggle="tab" data-bs-target="#tab-ay" type="button" role="tab" aria-selected="true">
-                <i class="bi bi-calendar-month me-1" aria-hidden="true"></i>Aylık
+                <i class="bi bi-calendar-month me-1" aria-hidden="true"></i>{{ t('raporlar.tab_monthly') }}
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-hafta-btn" data-bs-toggle="tab" data-bs-target="#tab-hafta" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Haftalık
+                <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>{{ t('raporlar.tab_weekly') }}
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-yil-btn" data-bs-toggle="tab" data-bs-target="#tab-yil" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Yıllık
+                <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>{{ t('raporlar.tab_yearly') }}
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-ozel-btn" data-bs-toggle="tab" data-bs-target="#tab-ozel" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Özel Aralık
+                <i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>{{ t('raporlar.tab_custom') }}
             </button>
         </li>
     </ul>
@@ -131,7 +131,7 @@
         <div class="tab-pane fade show active" id="tab-ay" role="tabpanel" aria-labelledby="tab-ay-btn">
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-sm-6 col-md-3">
-                    <label for="select-ay-yil" class="form-label fw-bold small">Yıl</label>
+                    <label for="select-ay-yil" class="form-label fw-bold small">{{ t('raporlar.label_year') }}</label>
                     <select class="form-select" id="select-ay-yil">
                         {% for yil in yillar %}
                         <option value="{{ yil }}">{{ yil }}</option>
@@ -139,7 +139,7 @@
                     </select>
                 </div>
                 <div class="col-12 col-sm-6 col-md-4">
-                    <label for="select-ay" class="form-label fw-bold small">Ay</label>
+                    <label for="select-ay" class="form-label fw-bold small">{{ t('raporlar.label_month') }}</label>
                     <select class="form-select" id="select-ay">
                         {% for i in range(1, 13) %}
                         <option value="{{ i }}">{{ aylar[i] }}</option>
@@ -148,12 +148,12 @@
                 </div>
                 <div class="col-6 col-md-2 d-grid">
                     <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ay', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_short') }}
                     </button>
                 </div>
                 <div class="col-6 col-md-3 d-grid">
                     <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ay', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_short') }}
                     </button>
                 </div>
             </div>
@@ -163,7 +163,7 @@
         <div class="tab-pane fade" id="tab-hafta" role="tabpanel" aria-labelledby="tab-hafta-btn">
             <div class="row g-3 align-items-end">
                 <div class="col-6 col-md-2">
-                    <label for="select-hafta-yil" class="form-label fw-bold small">Yıl</label>
+                    <label for="select-hafta-yil" class="form-label fw-bold small">{{ t('raporlar.label_year') }}</label>
                     <select class="form-select" id="select-hafta-yil" onchange="haftalariGuncelle()">
                         {% for yil in yillar %}
                         <option value="{{ yil }}">{{ yil }}</option>
@@ -171,7 +171,7 @@
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <label for="select-hafta-ay" class="form-label fw-bold small">Ay</label>
+                    <label for="select-hafta-ay" class="form-label fw-bold small">{{ t('raporlar.label_month') }}</label>
                     <select class="form-select" id="select-hafta-ay" onchange="haftalariGuncelle()">
                         {% for i in range(1, 13) %}
                         <option value="{{ i }}">{{ aylar[i] }}</option>
@@ -179,17 +179,17 @@
                     </select>
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="select-hafta-no" class="form-label fw-bold small">Hafta</label>
+                    <label for="select-hafta-no" class="form-label fw-bold small">{{ t('raporlar.label_week') }}</label>
                     <select class="form-select" id="select-hafta-no"></select>
                 </div>
                 <div class="col-6 col-md-1 d-grid">
-                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'hafta', 'excel')" aria-label="Haftalık Excel İndir">
+                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'hafta', 'excel')" aria-label="{{ t('raporlar.aria_weekly_excel') }}">
                         <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div class="col-6 col-md-2 d-grid">
                     <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'hafta', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_short') }}
                     </button>
                 </div>
             </div>
@@ -199,7 +199,7 @@
         <div class="tab-pane fade" id="tab-yil" role="tabpanel" aria-labelledby="tab-yil-btn">
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-md-6">
-                    <label for="select-yil" class="form-label fw-bold small">Yıl Seçimi</label>
+                    <label for="select-yil" class="form-label fw-bold small">{{ t('raporlar.label_year_select') }}</label>
                     <select class="form-select" id="select-yil">
                         {% for yil in yillar %}
                         <option value="{{ yil }}">{{ yil }}</option>
@@ -208,12 +208,12 @@
                 </div>
                 <div class="col-6 col-md-3 d-grid">
                     <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'yil', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel İndir
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
                     </button>
                 </div>
                 <div class="col-6 col-md-3 d-grid">
                     <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'yil', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF İndir
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
                     </button>
                 </div>
             </div>
@@ -223,21 +223,21 @@
         <div class="tab-pane fade" id="tab-ozel" role="tabpanel" aria-labelledby="tab-ozel-btn">
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-sm-6 col-md-3">
-                    <label for="input-baslangic" class="form-label fw-bold small">Başlangıç Tarihi</label>
+                    <label for="input-baslangic" class="form-label fw-bold small">{{ t('raporlar.label_start_date') }}</label>
                     <input type="date" class="form-control" id="input-baslangic" value="{{ bugun }}">
                 </div>
                 <div class="col-12 col-sm-6 col-md-3">
-                    <label for="input-bitis" class="form-label fw-bold small">Bitiş Tarihi</label>
+                    <label for="input-bitis" class="form-label fw-bold small">{{ t('raporlar.label_end_date') }}</label>
                     <input type="date" class="form-control" id="input-bitis" value="{{ bugun }}">
                 </div>
                 <div class="col-6 col-md-3 d-grid">
                     <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ozel', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>Excel İndir
+                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
                     </button>
                 </div>
                 <div class="col-6 col-md-3 d-grid">
                     <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ozel', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>PDF İndir
+                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
                     </button>
                 </div>
             </div>
@@ -254,7 +254,7 @@
 <script>
     const RAPOR_INDIR_URL = "{{ url_for('raporlar.rapor_indir') }}";
     const RAPOR_INDIR_PDF_URL = "{{ url_for('raporlar.rapor_indir_pdf') }}";
-    const TURKCE_AYLAR = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    const MONTH_NAMES = (window.I18N && window.I18N.months) || ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
     function durumGoster(tip, mesaj) {
         const el = document.getElementById("raporDurum");
@@ -324,11 +324,11 @@
             const baslangic = document.getElementById("input-baslangic").value;
             const bitis = document.getElementById("input-bitis").value;
             if (!baslangic || !bitis) {
-                durumGoster("warning", "Lütfen başlangıç ve bitiş tarihlerini tam seçin.");
+                durumGoster("warning", window.t("js.select_both_dates"));
                 return;
             }
             if (baslangic > bitis) {
-                durumGoster("warning", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+                durumGoster("warning", window.t("js.start_after_end"));
                 return;
             }
             filtreKod = `ozel&baslangic=${baslangic}&bitis=${bitis}`;
@@ -343,12 +343,12 @@
     async function indirPDFJS(url, btn, pdfFilename) {
         const originalHtml = btn ? btn.innerHTML : '';
         if (btn) {
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Hazırlanıyor...';
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
             btn.disabled = true;
         }
         try {
             const response = await fetch(url);
-            if (!response.ok) throw new Error("Sunucu hatası: " + response.status);
+            if (!response.ok) throw new Error(window.t("js.server_error") + ": " + response.status);
             const html = await response.text();
             const container = document.getElementById('pdf-render-area');
             container.innerHTML = html;
@@ -363,7 +363,7 @@
             }).from(element).save();
             container.innerHTML = '';
         } catch (error) {
-            durumGoster("danger", "PDF oluşturulurken bir hata meydana geldi.");
+            durumGoster("danger", window.t("js.pdf_create_error"));
         } finally {
             if (btn) {
                 btn.innerHTML = originalHtml;
@@ -375,38 +375,38 @@
     async function indirExcelJS(url, btn) {
         const originalHtml = btn ? btn.innerHTML : '';
         if (btn) {
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Hazırlanıyor...';
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
             btn.disabled = true;
         }
         try {
             const response = await fetch(url);
-            if (!response.ok) throw new Error("Sunucu hatası: " + response.status);
+            if (!response.ok) throw new Error(window.t("js.server_error") + ": " + response.status);
             const result = await response.json();
             const data = result.data;
             const fileName = result.filename || "Rapor.xlsx";
 
             if (!data || data.length === 0) {
-                durumGoster("info", "Seçili kriterlere uygun sevkiyat kaydı bulunamadı.");
+                durumGoster("info", window.t("js.no_report_records"));
                 return;
             }
 
             const workbook = new ExcelJS.Workbook();
-            const worksheet = workbook.addWorksheet('Sevkiyat Raporu', {
+            const worksheet = workbook.addWorksheet(window.t('excel.sheet_shipment_report'), {
                 views: [{ state: 'frozen', ySplit: 1 }]
             });
             const columns = [
-                { header: "Fiş No", key: "Fiş No" },
-                { header: "Tarih", key: "Tarih" },
-                { header: "Sevkiyat Fiş No", key: "Sevkiyat Fiş No" },
-                { header: "Sevk Eden Cari", key: "Sevk Eden Cari" },
-                { header: "Fabrika", key: "Fabrika" },
-                { header: "Plaka No", key: "Plaka No" },
-                { header: "Ağaç Cinsi", key: "Ağaç Cinsi" },
-                { header: "Çap", key: "Çap" },
-                { header: "Miktar", key: "Miktar" },
-                { header: "Birim", key: "Birim" },
-                { header: "Birim Fiyat", key: "Birim Fiyat" },
-                { header: "Toplam Tutar", key: "Toplam Tutar" }
+                { header: window.t('excel.col_fis_no'), key: "Fiş No" },
+                { header: window.t('excel.col_date'), key: "Tarih" },
+                { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No" },
+                { header: window.t('excel.col_cari'), key: "Sevk Eden Cari" },
+                { header: window.t('excel.col_fabrika'), key: "Fabrika" },
+                { header: window.t('excel.col_plate'), key: "Plaka No" },
+                { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi" },
+                { header: window.t('excel.col_diameter'), key: "Çap" },
+                { header: window.t('excel.col_quantity'), key: "Miktar" },
+                { header: window.t('excel.col_unit'), key: "Birim" },
+                { header: window.t('excel.col_unit_price'), key: "Birim Fiyat" },
+                { header: window.t('excel.col_total_amount'), key: "Toplam Tutar" }
             ];
             worksheet.columns = columns;
             worksheet.addRows(data);
@@ -452,7 +452,7 @@
             document.body.removeChild(a);
             window.URL.revokeObjectURL(downloadUrl);
         } catch (error) {
-            durumGoster("danger", "Excel dosyası oluşturulurken bir hata meydana geldi.");
+            durumGoster("danger", window.t("js.excel_create_error"));
         } finally {
             if (btn) {
                 btn.innerHTML = originalHtml;
@@ -479,7 +479,12 @@
         while (bas <= sonGun) {
             const opt = document.createElement("option");
             opt.value = haftaNo;
-            opt.textContent = `${haftaNo}. Hafta (${bas} ${TURKCE_AYLAR[ay]} - ${bit} ${TURKCE_AYLAR[ay]})`;
+            opt.textContent = window.t("js.week_option", {
+                week: haftaNo,
+                start: bas,
+                month: MONTH_NAMES[ay],
+                end: bit
+            });
             select.appendChild(opt);
             haftaNo++;
             bas = bit + 1;

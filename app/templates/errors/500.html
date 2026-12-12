@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% block title %}Sunucu Hatası (500) – WoodERP{% endblock %}
+{% block title %}{{ t('errors.title_500') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center py-5">
@@ -10,10 +10,10 @@
                     <i class="bi bi-exclamation-octagon fs-1" aria-hidden="true"></i>
                 </span>
             </div>
-            <h1 class="h2 fw-bold text-ma-dark mb-2">Beklenmeyen Bir Hata Oluştu</h1>
-            <p class="text-muted mb-4">İşleminiz şu anda tamamlanamadı. Lütfen birkaç saniye sonra tekrar deneyin.</p>
+            <h1 class="h2 fw-bold text-ma-dark mb-2">{{ t('errors.heading_500') }}</h1>
+            <p class="text-muted mb-4">{{ t('errors.msg_500') }}</p>
             <a href="{{ url_for('main.index') }}" class="btn btn-ma-primary px-4">
-                <i class="bi bi-house-door me-1" aria-hidden="true"></i> Ana Sayfaya Dön
+                <i class="bi bi-house-door me-1" aria-hidden="true"></i> {{ t('errors.back_home') }}
             </a>
         </div>
     </div>

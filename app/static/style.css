@@ -1059,4 +1059,55 @@ body {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* ─── Navbar Language Dropdown ─── */
+.navbar-main-container {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.lang-dropdown-btn {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 10px;
+    padding: 0.42rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: var(--ma-transition);
+}
+
+.lang-dropdown-btn:hover,
+.lang-dropdown-btn:focus-visible,
+.lang-dropdown-btn.show {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+.lang-dropdown-menu {
+    border-radius: 12px;
+    padding: 0.35rem;
+    min-width: 155px;
+    margin-top: 0.45rem !important;
+}
+
+.lang-dropdown-menu .dropdown-item {
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 0.45rem 0.75rem;
+    transition: var(--ma-transition);
+}
+
+.lang-dropdown-menu .dropdown-item:hover {
+    background-color: var(--ma-light);
+    color: var(--ma-primary-dark);
+}
+
+.lang-dropdown-menu .dropdown-item.active {
+    background-color: var(--ma-primary);
+    color: #ffffff;
+    font-weight: 600;
 }

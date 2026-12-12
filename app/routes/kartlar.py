@@ -3,6 +3,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
+from app.i18n import t
 from app.models import Cari, Fabrika
 from app.services.kartlar_service import KartlarService
 
@@ -31,8 +32,9 @@ def kartlar():
 def kart_ekle(tur):
     try:
         yeni_kod = KartlarService.add_kart(tur, request.form)
+        entity = t("common.cari" if tur == "cari" else "common.fabrika")
         flash(
-            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla eklendi. (Kod: {yeni_kod})",
+            t("flash.kart_added", entity=entity, code=yeni_kod),
             "success",
         )
     except ValidationError as e:
@@ -40,7 +42,7 @@ def kart_ekle(tur):
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Kart ekleme DB hatası (%s):", tur, exc_info=True)
-        flash("Kart eklenirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.kart_add_db_error"), "danger")
     return redirect(url_for("kartlar.kartlar"))
 
 
@@ -48,8 +50,9 @@ def kart_ekle(tur):
 def kart_duzenle(tur, firma_kodu):
     try:
         KartlarService.edit_kart(tur, firma_kodu, request.form)
+        entity = t("common.cari" if tur == "cari" else "common.fabrika")
         flash(
-            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla güncellendi.",
+            t("flash.kart_updated", entity=entity),
             "success",
         )
     except (ValidationError, EntityNotFoundError) as e:
@@ -57,7 +60,7 @@ def kart_duzenle(tur, firma_kodu):
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Kart güncelleme DB hatası (%s/%s):", tur, firma_kodu, exc_info=True)
-        flash("Kart güncellenirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.kart_update_db_error"), "danger")
     return redirect(url_for("kartlar.kartlar"))
 
 
@@ -65,8 +68,9 @@ def kart_duzenle(tur, firma_kodu):
 def kart_sil(tur, firma_kodu):
     try:
         KartlarService.delete_kart(tur, firma_kodu)
+        entity = t("common.cari" if tur == "cari" else "common.fabrika")
         flash(
-            f"{'Cari' if tur == 'cari' else 'Fabrika'} başarıyla silindi.",
+            t("flash.kart_deleted", entity=entity),
             "success",
         )
     except (ValidationError, EntityNotFoundError) as e:
@@ -74,5 +78,5 @@ def kart_sil(tur, firma_kodu):
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Kart silme DB hatası (%s/%s):", tur, firma_kodu, exc_info=True)
-        flash("Kart silinirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.kart_delete_db_error"), "danger")
     return redirect(url_for("kartlar.kartlar"))

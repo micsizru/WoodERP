@@ -4,6 +4,7 @@ from flask import Flask, g, jsonify, render_template, request
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from .extensions import csrf, db, migrate
+from .i18n import get_current_lang, get_js_translations, t, t_domain
 
 
 def _configure_logging(app: Flask) -> None:
@@ -58,6 +59,15 @@ def create_app(config_object="config.Config"):
         _register_sqlite_pragmas()
         _sqlite_pragmas_registered = True
 
+    @app.context_processor
+    def inject_i18n():
+        return {
+            "t": t,
+            "t_domain": t_domain,
+            "current_lang": get_current_lang(),
+            "get_js_translations": get_js_translations,
+        }
+
     @app.before_request
     def assign_request_id():
         g.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
@@ -73,7 +83,7 @@ def create_app(config_object="config.Config"):
     @app.errorhandler(404)
     def handle_not_found(error):
         if request.path.startswith("/api/") or request.is_json:
-            return jsonify({"durum": "hata", "mesaj": "İstenen kaynak bulunamadı."}), 404
+            return jsonify({"durum": "hata", "mesaj": t("api.not_found")}), 404
         return render_template("errors/404.html"), 404
 
     @app.errorhandler(500)
@@ -81,7 +91,7 @@ def create_app(config_object="config.Config"):
         db.session.rollback()
         app.logger.error("Sunucu hatası: %s", error, exc_info=True)
         if request.path.startswith("/api/") or request.is_json:
-            return jsonify({"durum": "hata", "mesaj": "Sistemde beklenmeyen bir hata oluştu."}), 500
+            return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
         return render_template("errors/500.html"), 500
 
     # Blueprint Kayitlari

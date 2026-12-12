@@ -1,9 +1,11 @@
 import logging
-from flask import Blueprint, jsonify, render_template
+from urllib.parse import urlparse
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 from app.extensions import db
+from app.i18n import set_current_lang
 from app.models import Fis
 from app.services.stok_service import StokService
 from app.utils import istanbul_today
@@ -32,6 +34,18 @@ def health():
     except SQLAlchemyError:
         logging.error("Health check DB hatası:", exc_info=True)
         return jsonify({"status": "error", "database": "disconnected"}), 503
+
+
+@main_bp.route("/set-lang/<lang>")
+def set_lang(lang):
+    set_current_lang(lang)
+    target = url_for("main.index")
+    if request.referrer:
+        ref_url = urlparse(request.referrer)
+        host_url = urlparse(request.host_url)
+        if not ref_url.netloc or ref_url.netloc == host_url.netloc:
+            target = request.referrer
+    return redirect(target)
 
 
 @main_bp.route("/")

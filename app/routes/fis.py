@@ -5,6 +5,7 @@ from sqlalchemy.orm import joinedload
 from app.constants import AGAC_CINSLERI, BIRIMLER, CAPLER
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
+from app.i18n import t, t_domain
 from app.models import Cari, Fabrika, Fis
 from app.services.fis_service import FisService
 from app.utils import get_istanbul_time, sanitize_excel_cell
@@ -34,9 +35,9 @@ def yeni_fis_kaydet():
     try:
         veri = request.get_json(silent=True)
         if veri is None:
-            raise ValidationError("Geçerli bir JSON verisi gönderilmelidir.")
+            raise ValidationError(t("api.invalid_json"))
         fis_id = FisService.create_fis(veri)
-        return jsonify({"durum": "basarili", "mesaj": "Fiş başarıyla kaydedildi.", "fis_id": fis_id})
+        return jsonify({"durum": "basarili", "mesaj": t("api.fis_created"), "fis_id": fis_id})
     except ValidationError as e:
         db.session.rollback()
         logging.warning("Kullanıcı/Veri hatası (Yeni Fiş): %s", e)
@@ -44,11 +45,11 @@ def yeni_fis_kaydet():
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Veritabanı hatası (Yeni Fiş):", exc_info=True)
-        return jsonify({"durum": "hata", "mesaj": "Kayıt sırasında veritabanı hatası oluştu."}), 500
+        return jsonify({"durum": "hata", "mesaj": t("api.db_save_error")}), 500
     except Exception:
         db.session.rollback()
         logging.critical("Bilinmeyen kritik hata (Yeni Fiş):", exc_info=True)
-        return jsonify({"durum": "hata", "mesaj": "Sistemde beklenmeyen bir hata oluştu."}), 500
+        return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
 
 
 @fis_bp.route("/fisleri_goruntule")
@@ -93,13 +94,13 @@ def fis_detay(fis_id):
 def fis_arsivle(fis_id):
     try:
         FisService.archive_fis(fis_id)
-        flash("Fiş arşivlendi ve aktif listeden gizlendi (stok ve geçmiş korundu).", "success")
+        flash(t("flash.fis_archived"), "success")
     except EntityNotFoundError as e:
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Fiş arşivleme hatası (%s):", fis_id, exc_info=True)
-        flash("Fiş arşivlenirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.fis_archive_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule"))
 
 
@@ -107,13 +108,13 @@ def fis_arsivle(fis_id):
 def fis_geri_yukle(fis_id):
     try:
         FisService.restore_fis(fis_id)
-        flash("Fiş tekrar aktif listeye alındı.", "success")
+        flash(t("flash.fis_restored"), "success")
     except EntityNotFoundError as e:
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Fiş geri yükleme hatası (%s):", fis_id, exc_info=True)
-        flash("Fiş geri yüklenirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.fis_restore_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule", arsiv=1))
 
 
@@ -121,13 +122,13 @@ def fis_geri_yukle(fis_id):
 def fis_sil(fis_id):
     try:
         FisService.delete_fis(fis_id)
-        flash("Fiş kalıcı olarak silindi ve onaylı stok hareketleri geri alındı.", "success")
+        flash(t("flash.fis_deleted"), "success")
     except EntityNotFoundError as e:
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Fiş kalıcı silme hatası (%s):", fis_id, exc_info=True)
-        flash("Fiş silinirken veritabanı hatası oluştu.", "danger")
+        flash(t("flash.fis_delete_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule"))
 
 
@@ -137,9 +138,9 @@ def fis_duzenle(fis_id):
         try:
             veri = request.get_json(silent=True)
             if veri is None:
-                raise ValidationError("Geçerli bir JSON verisi gönderilmelidir.")
+                raise ValidationError(t("api.invalid_json"))
             FisService.update_fis(fis_id, veri)
-            return jsonify({"durum": "basarili", "mesaj": "Fiş başarıyla güncellendi."})
+            return jsonify({"durum": "basarili", "mesaj": t("api.fis_updated")})
         except EntityNotFoundError as e:
             db.session.rollback()
             return jsonify({"durum": "hata", "mesaj": str(e)}), 404
@@ -150,11 +151,11 @@ def fis_duzenle(fis_id):
         except SQLAlchemyError:
             db.session.rollback()
             logging.error("Veritabanı hatası (Fiş Düzenle %s):", fis_id, exc_info=True)
-            return jsonify({"durum": "hata", "mesaj": "Güncelleme sırasında veritabanı hatası oluştu."}), 500
+            return jsonify({"durum": "hata", "mesaj": t("api.db_update_error")}), 500
         except Exception:
             db.session.rollback()
             logging.critical("Bilinmeyen kritik hata (Fiş Düzenle %s):", fis_id, exc_info=True)
-            return jsonify({"durum": "hata", "mesaj": "Sistemde beklenmeyen bir hata oluştu."}), 500
+            return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
 
     fis = (
         Fis.query.options(
@@ -222,10 +223,10 @@ def tek_fis_excel(fis_id):
             "Fabrika": sanitize_excel_cell(fis.guncel_sevk_yeri_fabrika),
             "Sevkiyat Fiş No": sanitize_excel_cell(fis.sevk_yeri_fis_no),
             "Plaka No": sanitize_excel_cell(fis.plaka_no),
-            "Ağaç Cinsi": sanitize_excel_cell(d.agac_cinsi),
-            "Çap": sanitize_excel_cell(d.cap),
+            "Ağaç Cinsi": sanitize_excel_cell(t_domain("wood", d.agac_cinsi)),
+            "Çap": sanitize_excel_cell(t_domain("diameter", d.cap)),
             "Miktar": d.miktar,
-            "Birim": sanitize_excel_cell(d.birim),
+            "Birim": sanitize_excel_cell(t_domain("unit", d.birim)),
             "Birim Fiyat": d.birim_fiyat,
             "Toplam Tutar": d.toplam_tutar,
         }

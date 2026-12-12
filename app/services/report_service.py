@@ -2,6 +2,7 @@ from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import aliased
 from app.extensions import db
+from app.i18n import t, t_domain
 from app.models import Cari, Fabrika, Fis, FisDetayi
 from app.utils import get_istanbul_time, istanbul_today, sanitize_excel_cell, tarih_araligi_hesapla
 
@@ -114,10 +115,10 @@ class ReportService:
                     "Sevk Eden Cari": sanitize_excel_cell(r.cari),
                     "Fabrika": sanitize_excel_cell(r.fabrika),
                     "Plaka No": sanitize_excel_cell(r.plaka_no),
-                    "Ağaç Cinsi": sanitize_excel_cell(r.agac_cinsi),
-                    "Çap": sanitize_excel_cell(r.cap),
+                    "Ağaç Cinsi": sanitize_excel_cell(t_domain("wood", r.agac_cinsi)),
+                    "Çap": sanitize_excel_cell(t_domain("diameter", r.cap)),
                     "Miktar": r.miktar,
-                    "Birim": sanitize_excel_cell(r.birim),
+                    "Birim": sanitize_excel_cell(t_domain("unit", r.birim)),
                     "Birim Fiyat": r.birim_fiyat,
                     "Toplam Tutar": r.toplam_tutar,
                 }
@@ -142,8 +143,8 @@ class ReportService:
             filtre, baslangic_str, bitis_str, cari_kodu, cari_adi, fabrika_kodu, fabrika_adi
         )
 
-        cari_isim = "Tümü"
-        fabrika_isim = "Tümü"
+        cari_isim = t("common.all")
+        fabrika_isim = t("common.all")
         if filtre != "god_mode":
             if cari_kodu:
                 c = db.session.get(Cari, cari_kodu)

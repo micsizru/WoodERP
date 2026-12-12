@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-{% block title %}Geçersiz İstek (400) – WoodERP{% endblock %}
+{% block title %}{{ t('errors.title_400') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center py-5">
@@ -10,10 +10,10 @@
                     <i class="bi bi-exclamation-triangle fs-1" aria-hidden="true"></i>
                 </span>
             </div>
-            <h1 class="h2 fw-bold text-ma-dark mb-2">Geçersiz İstek</h1>
-            <p class="text-muted mb-4">{{ mesaj or "Gönderilen parametreler doğrulanamadı." }}</p>
+            <h1 class="h2 fw-bold text-ma-dark mb-2">{{ t('errors.heading_400') }}</h1>
+            <p class="text-muted mb-4">{{ mesaj or t('errors.default_msg_400') }}</p>
             <a href="javascript:history.back()" class="btn btn-ma-primary px-4">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Geri Dön
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.go_back') }}
             </a>
         </div>
     </div>

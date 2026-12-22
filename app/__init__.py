@@ -5,6 +5,7 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from .extensions import csrf, db, migrate
 from .i18n import get_current_lang, get_js_translations, t, t_domain
+from .security_context import get_current_actor
 
 
 def _configure_logging(app: Flask) -> None:
@@ -35,6 +36,15 @@ def _register_sqlite_pragmas() -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA busy_timeout=5000")
+        # Dosya tabanli veritabanlarinda WAL modunu gercekten etkinlestir (:memory: disinda).
+        try:
+            cursor.execute("PRAGMA database_list")
+            rows = cursor.fetchall()
+            is_file_db = any(row[1] == "main" and bool(row[2]) for row in rows)
+            if is_file_db:
+                cursor.execute("PRAGMA journal_mode=WAL")
+        except Exception:
+            pass
         cursor.close()
 
 
@@ -51,6 +61,14 @@ def create_app(config_object="config.Config"):
     for h in app.logger.handlers:
         h.addFilter(_RequestIdFilter())
 
+    if (
+        not app.config.get("TESTING")
+        and app.config.get("SECRET_KEY") == "wood-erp-dev-secret-change-in-prod-2026"
+    ):
+        app.logger.warning(
+            "Varsayilan SECRET_KEY kullaniliyor. Canli ortamda SECRET_KEY cevre degiskenini ayarlayin."
+        )
+
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
@@ -60,11 +78,12 @@ def create_app(config_object="config.Config"):
         _sqlite_pragmas_registered = True
 
     @app.context_processor
-    def inject_i18n():
+    def inject_globals():
         return {
             "t": t,
             "t_domain": t_domain,
             "current_lang": get_current_lang(),
+            "current_actor": get_current_actor(),
             "get_js_translations": get_js_translations,
         }
 
@@ -86,6 +105,13 @@ def create_app(config_object="config.Config"):
             return jsonify({"durum": "hata", "mesaj": t("api.not_found")}), 404
         return render_template("errors/404.html"), 404
 
+    @app.errorhandler(413)
+    def handle_payload_too_large(error):
+        msg = t("errors.file_too_large")
+        if request.path.startswith("/api/") or request.is_json:
+            return jsonify({"durum": "hata", "mesaj": msg}), 413
+        return render_template("errors/400.html", mesaj=msg), 413
+
     @app.errorhandler(500)
     def handle_internal_error(error):
         db.session.rollback()
@@ -100,11 +126,15 @@ def create_app(config_object="config.Config"):
     from app.routes.kartlar import kartlar_bp
     from app.routes.stoklar import stoklar_bp
     from app.routes.raporlar import raporlar_bp
+    from app.routes.analiz import analiz_bp
+    from app.routes.sistem import sistem_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(fis_bp)
     app.register_blueprint(kartlar_bp)
     app.register_blueprint(stoklar_bp)
     app.register_blueprint(raporlar_bp)
+    app.register_blueprint(analiz_bp)
+    app.register_blueprint(sistem_bp)
 
     return app

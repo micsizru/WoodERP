@@ -1,24 +1,71 @@
 import calendar
-from datetime import datetime, date, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
 from dateutil.relativedelta import relativedelta
 import pytz
 from app.exceptions import ValidationError
 from app.i18n import t
 
+_MONEY_Q = Decimal("0.01")
+_QTY_Q = Decimal("0.0001")
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
-def get_istanbul_time():
+
+def get_istanbul_time() -> datetime:
     return datetime.now(pytz.timezone("Europe/Istanbul"))
 
 
-def istanbul_today():
+def get_istanbul_naive() -> datetime:
+    """SQLite ile tutarli zaman damgasi icin Istanbul yerel saatini naive datetime olarak dondurur."""
+    return get_istanbul_time().replace(tzinfo=None, microsecond=0)
+
+
+def istanbul_today() -> date:
     return get_istanbul_time().date()
 
 
+def to_decimal(value, default: Decimal | None = Decimal("0")) -> Decimal:
+    if value is None or value == "":
+        if default is None:
+            raise ValidationError(t("validation.invalid_json_body"))
+        return default
+    if isinstance(value, Decimal):
+        return value
+    try:
+        raw = str(value).strip().replace(",", ".")
+        dec = Decimal(raw)
+    except (InvalidOperation, ValueError, TypeError):
+        if default is not None:
+            return default
+        raise ValueError(f"Gecersiz ondalik deger: {value!r}")
+    if not dec.is_finite():
+        raise ValueError(f"Sonlu olmayan deger: {value!r}")
+    return dec
+
+
+def round_money(value) -> Decimal:
+    return to_decimal(value).quantize(_MONEY_Q, rounding=ROUND_HALF_UP)
+
+
+def round_qty(value) -> Decimal:
+    return to_decimal(value).quantize(_QTY_Q, rounding=ROUND_HALF_UP)
+
+
 def sanitize_excel_cell(value):
-    """Excel formül enjeksiyonunu (=, +, -, @, tab, cr) önler."""
+    """Excel formul enjeksiyonunu (=, +, -, @, tab, cr) onler."""
     if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + value
     return value
+
+
+def sanitize_filename(name: str, fallback: str = "dosya") -> str:
+    """Dosya indirme adlarindaki gecersiz ve yol-gecis karakterlerini temizler."""
+    raw = (name or "").strip()
+    tr_map = str.maketrans("çğıöşüÇĞİÖŞÜ ", "cgiosuCGIOSU_")
+    raw = raw.translate(tr_map)
+    cleaned = _SAFE_FILENAME_RE.sub("_", raw).strip("._-")
+    return cleaned[:80] if cleaned else fallback
 
 
 def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
@@ -71,7 +118,7 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
             parcalar = filtre.split("_")
             yil, ay, hafta_no = int(parcalar[1]), int(parcalar[2]), int(parcalar[3])
             if hafta_no < 1:
-                raise ValueError("Hafta numarası 1 veya büyük olmalıdır.")
+                raise ValueError("Hafta numarasi 1 veya buyuk olmalidir.")
             son_gun = calendar.monthrange(yil, ay)[1]
         except (IndexError, ValueError, calendar.IllegalMonthError):
             raise ValidationError(t("validation.invalid_week_filter"))
@@ -104,22 +151,9 @@ def tarih_araligi_hesapla(filtre, baslangic_str=None, bitis_str=None):
     raise ValidationError(t("validation.unknown_report_filter", filter=filtre))
 
 
-def yeni_firma_kodu_uret(tur, Cari, Fabrika):
-    if tur == "cari":
-        mevcutlar = Cari.query.with_entities(Cari.firma_kodu).all()
-        prefix = "C-"
-    else:
-        mevcutlar = Fabrika.query.with_entities(Fabrika.firma_kodu).all()
-        prefix = "F-"
+def yeni_firma_kodu_uret(tur: str, partner_model=None) -> str:
+    """Monotonik sira servisi uzerinden yeniden kullanilmayan benzersiz cari/fabrika kodu uretir."""
+    from app.services.sequence_service import SequenceService
 
-    max_num = 0
-    for (kod,) in mevcutlar:
-        if kod and kod.startswith(prefix):
-            try:
-                num = int(kod.split("-")[1])
-                if num > max_num:
-                    max_num = num
-            except (IndexError, ValueError):
-                continue
-
-    return f"{prefix}{max_num + 1:03d}"
+    series_key = "CARI" if tur == "cari" else "FABRIKA"
+    return SequenceService.next_code(series_key)

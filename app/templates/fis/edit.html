@@ -3,8 +3,11 @@
 
 {% block content %}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h1 class="h2"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('fis.edit_header', id=fis.id) }}</h1>
-    <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-outline">
+    <div>
+        <h1 class="h2 d-inline"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>{{ t('fis.edit_header', id=fis.id) }}</h1>
+        <span class="erp-doc-pill ms-2">{{ fis.doc_no }}</span>
+    </div>
+    <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="btn btn-ma-outline">
         <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.go_back') }}
     </a>
 </div>
@@ -25,7 +28,7 @@
             <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari'); fetchMevcutStok();" required>
                 <option value="" disabled>{{ t('fis.select_cari') }}</option>
                 {% for c in cariler %}
-                <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}" {% if c.firma_kodu == fis.cari_kodu %}selected{% endif %}>{{ c.firma_adi }}</option>
+                <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}" {% if c.firma_kodu == fis.cari_kodu %}selected{% endif %}>{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
                 {% endfor %}
                 <option value="other" {% if not ns.cari_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
@@ -47,7 +50,7 @@
             <select class="form-select" id="sevk_yeri_fabrika_select" onchange="toggleManualInput('sevk_yeri_fabrika')" required>
                 <option value="" disabled>{{ t('fis.select_fabrika') }}</option>
                 {% for f in fabrikalar %}
-                <option value="{{ f.firma_kodu }}" data-adi="{{ f.firma_adi }}" {% if f.firma_kodu == fis.fabrika_kodu %}selected{% endif %}>{{ f.firma_adi }}</option>
+                <option value="{{ f.firma_kodu }}" data-adi="{{ f.firma_adi }}" {% if f.firma_kodu == fis.fabrika_kodu %}selected{% endif %}>{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
                 {% endfor %}
                 <option value="other" {% if not ns.fabrika_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
@@ -60,6 +63,11 @@
         <div class="col-md-6">
             <label for="sevk_yeri_fis_no" class="form-label">{{ t('fis.label_shipping_fis_no') }}</label>
             <input type="text" class="form-control" id="sevk_yeri_fis_no" value="{{ fis.sevk_yeri_fis_no }}" placeholder="{{ t('fis.shipping_fis_no_placeholder') }}" required>
+            <div id="dupFisWarning" class="alert alert-warning py-1 px-2 small mt-2 mb-0 d-none" role="alert"></div>
+        </div>
+        <div class="col-12">
+            <label for="fis_notes" class="form-label">{{ t('fis.label_notes') }}</label>
+            <textarea class="form-control" id="fis_notes" rows="2" placeholder="{{ t('fis.notes_placeholder') }}">{{ fis.notes or '' }}</textarea>
         </div>
     </div>
 </div>
@@ -95,12 +103,12 @@
                 <p id="sonucModalMesaj" class="mb-0 fs-5"></p>
             </div>
             <div class="modal-footer justify-content-center" id="sonucModalFooter">
-                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-accent">
+                <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="btn btn-ma-accent">
+                    <i class="bi bi-eye-fill me-1" aria-hidden="true"></i> {{ t('fis.btn_detail') }}
+                </a>
+                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-ma-outline">
                     <i class="bi bi-list-ul me-1" aria-hidden="true"></i> {{ t('fis.go_to_fisler') }}
                 </a>
-                <button type="button" class="btn btn-ma-outline" data-bs-dismiss="modal">
-                    <i class="bi bi-check-circle me-1" aria-hidden="true"></i> {{ t('common.close') }}
-                </button>
             </div>
         </div>
     </div>
@@ -113,8 +121,10 @@
     "agacCinsleri": agac_cinsleri,
     "capler": capler,
     "birimler": birimler,
+    "urunVarsayilanlari": urun_varsayilanlari,
     "submitUrl": url_for('fis.fis_duzenle', fis_id=fis.id),
     "isEdit": true,
+    "editFisId": fis.id,
     "mevcutDetaylar": detaylar_list
 } | tojson }}
 </script>

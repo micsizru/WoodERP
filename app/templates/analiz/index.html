@@ -1,0 +1,263 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ t('analiz.title') }}{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h2 d-flex align-items-center gap-2">
+            <span><i class="bi bi-pie-chart-fill me-2" aria-hidden="true"></i>{{ t('analiz.header') }}</span>
+            <button type="button" class="erp-help-btn" data-bs-toggle="popover"
+                    data-bs-title="{{ t('analiz.pareto_title') }}"
+                    data-bs-content="{{ t('help.abc_overview') }}"
+                    aria-label="{{ t('analiz.pareto_title') }}">
+                <i class="bi bi-question-circle-fill" aria-hidden="true"></i>
+            </button>
+        </h1>
+        <p class="text-muted small mb-0 mt-1">{{ t('analiz.subtitle') }}</p>
+    </div>
+    <button type="button" class="btn btn-ma-primary btn-sm px-3" id="btnAbcExcel"
+            data-url="{{ url_for('analiz.abc_json', dim=dimension, days=days) }}">
+        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('analiz.export_excel') }}
+    </button>
+</div>
+
+<!-- Boyut & Donem Secicileri -->
+<div class="erp-panel p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="{{ url_for('analiz.analiz', dim='product', days=days) }}" class="btn {% if dimension == 'product' %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">{{ t('analiz.dim_product') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim='cari', days=days) }}" class="btn {% if dimension == 'cari' %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">{{ t('analiz.dim_cari') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim='fabrika', days=days) }}" class="btn {% if dimension == 'fabrika' %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">{{ t('analiz.dim_fabrika') }}</a>
+    </div>
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="{{ url_for('analiz.analiz', dim=dimension, days=30) }}" class="btn {% if days == 30 %}btn-success{% else %}btn-light border{% endif %}">{{ t('analiz.range_30') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim=dimension, days=90) }}" class="btn {% if days == 90 %}btn-success{% else %}btn-light border{% endif %}">{{ t('analiz.range_90') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim=dimension, days=180) }}" class="btn {% if days == 180 %}btn-success{% else %}btn-light border{% endif %}">{{ t('analiz.range_180') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim=dimension, days=365) }}" class="btn {% if days == 365 %}btn-success{% else %}btn-light border{% endif %}">{{ t('analiz.range_365') }}</a>
+        <a href="{{ url_for('analiz.analiz', dim=dimension) }}" class="btn {% if not days %}btn-success{% else %}btn-light border{% endif %}">{{ t('analiz.range_all') }}</a>
+    </div>
+</div>
+
+<!-- ABC Sinif Ozeti -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="erp-kpi-card border-success">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="erp-kpi-label text-success d-inline-flex align-items-center gap-1">
+                    {{ t('analiz.class_a') }}
+                    <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('analiz.class_a') }}" data-bs-content="{{ t('help.abc_class_a') }}" aria-label="{{ t('analiz.class_a') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                </span>
+                <span class="erp-abc-badge erp-abc-A">A</span>
+            </div>
+            <div class="erp-kpi-value">{{ abc.class_counts.A }}</div>
+            <div class="small text-muted">{{ t('analiz.class_a_desc') }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="erp-kpi-card border-warning">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="erp-kpi-label text-warning d-inline-flex align-items-center gap-1">
+                    {{ t('analiz.class_b') }}
+                    <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('analiz.class_b') }}" data-bs-content="{{ t('help.abc_class_b') }}" aria-label="{{ t('analiz.class_b') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                </span>
+                <span class="erp-abc-badge erp-abc-B">B</span>
+            </div>
+            <div class="erp-kpi-value">{{ abc.class_counts.B }}</div>
+            <div class="small text-muted">{{ t('analiz.class_b_desc') }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="erp-kpi-card">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="erp-kpi-label d-inline-flex align-items-center gap-1">
+                    {{ t('analiz.class_c') }}
+                    <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('analiz.class_c') }}" data-bs-content="{{ t('help.abc_class_c') }}" aria-label="{{ t('analiz.class_c') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                </span>
+                <span class="erp-abc-badge erp-abc-C">C</span>
+            </div>
+            <div class="erp-kpi-value">{{ abc.class_counts.C }}</div>
+            <div class="small text-muted">{{ t('analiz.class_c_desc') }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Pareto Grafigi + Tablo -->
+<div class="erp-panel mb-4">
+    <div class="erp-panel-header">
+        <h2 class="d-inline-flex align-items-center gap-2">
+            <span><i class="bi bi-bar-chart-steps text-success me-2" aria-hidden="true"></i>{{ t('analiz.pareto_title') }}</span>
+            <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('analiz.pareto_title') }}" data-bs-content="{{ t('help.abc_overview') }}" aria-label="{{ t('analiz.pareto_title') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+        </h2>
+        <span class="badge bg-success-subtle text-success fs-6">{{ "{:,.2f}".format(abc.total_volume) }} ₺</span>
+    </div>
+    {% if abc.rows %}
+    <div class="p-3 border-bottom">
+        {% set max_share = abc.rows[0].share_pct if abc.rows else 1 %}
+        {% for row in abc.rows[:10] %}
+        <div class="mb-2">
+            <div class="d-flex justify-content-between small mb-1">
+                <span>
+                    <span class="erp-abc-badge erp-abc-{{ row.abc_class }} me-1" style="width:20px;height:20px;font-size:0.7rem;">{{ row.abc_class }}</span>
+                    <strong>{{ row.label }}</strong>
+                </span>
+                <span class="text-nowrap">{{ row.share_pct }}% <span class="text-muted">(Σ {{ row.cumulative_pct }}%)</span></span>
+            </div>
+            <div class="progress" style="height:10px;">
+                <div class="progress-bar {% if row.abc_class == 'A' %}bg-success{% elif row.abc_class == 'B' %}bg-warning{% else %}bg-secondary{% endif %}"
+                     role="progressbar"
+                     style="width: {{ (row.share_pct / max_share * 100) if max_share > 0 else 0 }}%;"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-ma table-compact table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>{{ t('analiz.col_rank') }}</th>
+                    <th>{{ t('analiz.col_item') }}</th>
+                    <th class="text-center">{{ t('analiz.col_shipments') }}</th>
+                    <th class="text-end">{{ t('analiz.col_volume') }}</th>
+                    <th class="text-end">{{ t('analiz.col_share') }}</th>
+                    <th class="text-end">{{ t('analiz.col_cumulative') }}</th>
+                    <th class="text-center">{{ t('analiz.col_class') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in abc.rows %}
+                <tr>
+                    <td><strong>{{ row.rank }}</strong></td>
+                    <td>{{ row.label }}{% if row.code and row.code != row.label %} <small class="text-muted">({{ row.code }})</small>{% endif %}</td>
+                    <td class="text-center">{{ row.shipments }}</td>
+                    <td class="text-end fw-bold">{{ "{:,.2f}".format(row.volume) }} ₺</td>
+                    <td class="text-end">{{ row.share_pct }}%</td>
+                    <td class="text-end">{{ row.cumulative_pct }}%</td>
+                    <td class="text-center"><span class="erp-abc-badge erp-abc-{{ row.abc_class }}">{{ row.abc_class }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-4 text-center text-muted">{{ t('analiz.no_analysis_data') }}</div>
+    {% endif %}
+</div>
+
+<!-- Stok Yeterlilik & Yeniden Siparis Noktasi -->
+<div class="erp-panel">
+    <div class="erp-panel-header">
+        <div>
+            <h2 class="d-inline-flex align-items-center gap-2">
+                <span><i class="bi bi-speedometer text-success me-2" aria-hidden="true"></i>{{ t('analiz.health_title') }}</span>
+                <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('analiz.health_title') }}" data-bs-content="{{ t('help.stock_health') }}" aria-label="{{ t('analiz.health_title') }}"><i class="bi bi-question-circle-fill" aria-hidden="true"></i></button>
+            </h2>
+            <div class="small text-muted">{{ t('analiz.health_subtitle') }}</div>
+        </div>
+        <div class="d-flex gap-1">
+            <span class="badge bg-danger">{{ health_counts.critical }}</span>
+            <span class="badge bg-warning text-dark">{{ health_counts.warning }}</span>
+            <span class="badge bg-success">{{ health_counts.healthy }}</span>
+            <span class="badge bg-secondary">{{ health_counts.idle }}</span>
+        </div>
+    </div>
+    {% if inventory_health %}
+    <div class="table-responsive">
+        <table class="table table-ma table-compact table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>{{ t('stok.col_cari') }}</th>
+                    <th>{{ t('stok.col_wood') }}</th>
+                    <th class="text-end">{{ t('analiz.col_current_stock') }}</th>
+                    <th class="text-end">{{ t('analiz.col_min_level') }}</th>
+                    <th class="text-end">{{ t('analiz.col_daily_rate') }}</th>
+                    <th class="text-end">{{ t('analiz.col_dos') }}</th>
+                    <th class="text-end">{{ t('analiz.col_incoming') }}</th>
+                    <th class="text-center">{{ t('analiz.col_status') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in inventory_health %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('kartlar.kart_detay', firma_kodu=item.cari_kodu) }}" class="text-decoration-none text-dark fw-medium">{{ item.cari_adi }}</a>
+                    </td>
+                    <td>{{ item.kalem_label }}</td>
+                    <td class="text-end fw-bold">{{ "{:,.2f}".format(item.miktar) }} {{ item.birim_label }}</td>
+                    <td class="text-end text-muted">{{ "{:,.2f}".format(item.min_stok) }} {{ item.birim_label }}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(item.daily_rate) }} / {{ t('stok.days_suffix') }}</td>
+                    <td class="text-end fw-semibold">
+                        {% if item.days_of_supply is not none %}
+                        {{ item.days_of_supply }} {{ t('stok.days_suffix') }}
+                        {% else %}
+                        <span class="text-muted">{{ t('analiz.infinite_days') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-primary">{% if item.incoming > 0 %}+{{ "{:,.2f}".format(item.incoming) }} {{ item.birim_label }}{% else %}-{% endif %}</td>
+                    <td class="text-center">
+                        {% if item.status == 'critical' %}
+                        <span class="badge bg-danger">{{ t('analiz.status_critical') }}</span>
+                        {% elif item.status == 'warning' %}
+                        <span class="badge bg-warning text-dark">{{ t('analiz.status_warning') }}</span>
+                        {% elif item.status == 'healthy' %}
+                        <span class="badge bg-success">{{ t('analiz.status_healthy') }}</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ t('analiz.status_idle') }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-4 text-center text-muted">{{ t('analiz.no_stock_data') }}</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script>
+document.getElementById("btnAbcExcel")?.addEventListener("click", async function () {
+    const btn = this;
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${window.t('js.preparing')}`;
+    try {
+        const res = await fetch(btn.dataset.url);
+        const payload = await res.json();
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet(window.t('js.abc_excel_sheet'));
+        ws.columns = [
+            { header: "Sira", key: "Sira", width: 8 },
+            { header: "Kod", key: "Kod", width: 16 },
+            { header: "Ad", key: "Ad", width: 32 },
+            { header: "Sevkiyat", key: "Sevkiyat", width: 12 },
+            { header: "Hacim", key: "Hacim", width: 16 },
+            { header: "Pay %", key: "Pay %", width: 12 },
+            { header: "Kumulatif %", key: "Kumulatif %", width: 14 },
+            { header: "Sinif", key: "Sinif", width: 10 },
+        ];
+        ws.addRows(payload.data || []);
+        ws.getRow(1).eachCell(c => {
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
+            c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        });
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = payload.filename || "WoodERP_ABC.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+    } catch (_) {
+        alert(window.t('js.excel_create_error'));
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+});
+</script>
+{% endblock %}

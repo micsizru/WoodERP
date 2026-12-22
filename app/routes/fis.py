@@ -1,14 +1,16 @@
 import logging
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
-from app.constants import AGAC_CINSLERI, BIRIMLER, CAPLER
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
 from app.i18n import t, t_domain
-from app.models import Cari, Fabrika, Fis
+from app.models import Fis, Partner
+from app.services.audit_service import AuditService
 from app.services.fis_service import FisService
-from app.utils import get_istanbul_time, sanitize_excel_cell
+from app.services.kartlar_service import KartlarService
+from app.services.master_data_service import MasterDataService
+from app.utils import get_istanbul_time, sanitize_excel_cell, sanitize_filename
 
 fis_bp = Blueprint("fis", __name__)
 
@@ -16,15 +18,20 @@ fis_bp = Blueprint("fis", __name__)
 @fis_bp.route("/yeni_fis", methods=["GET"])
 def yeni_fis_formu():
     bugun = get_istanbul_time().strftime("%Y-%m-%d")
-    cariler = Cari.query.filter_by(aktif_mi=True).order_by(Cari.firma_adi).all()
-    fabrikalar = Fabrika.query.filter_by(aktif_mi=True).order_by(Fabrika.firma_adi).all()
+    cariler = KartlarService.get_active_partners("cari")
+    fabrikalar = KartlarService.get_active_partners("fabrika")
+    agac_cinsleri = MasterDataService.get_active_product_names()
+    capler = MasterDataService.get_active_options("cap")
+    birimler = MasterDataService.get_active_options("birim")
+    urun_varsayilanlari = MasterDataService.get_product_defaults_map()
 
     return render_template(
         "fis/create.html",
         bugun=bugun,
-        agac_cinsleri=AGAC_CINSLERI,
-        capler=CAPLER,
-        birimler=BIRIMLER,
+        agac_cinsleri=agac_cinsleri,
+        capler=capler,
+        birimler=birimler,
+        urun_varsayilanlari=urun_varsayilanlari,
         cariler=cariler,
         fabrikalar=fabrikalar,
     )
@@ -37,57 +44,117 @@ def yeni_fis_kaydet():
         if veri is None:
             raise ValidationError(t("api.invalid_json"))
         fis_id = FisService.create_fis(veri)
-        return jsonify({"durum": "basarili", "mesaj": t("api.fis_created"), "fis_id": fis_id})
+        fis = db.session.get(Fis, fis_id)
+        return jsonify(
+            {
+                "durum": "basarili",
+                "mesaj": t("api.fis_created"),
+                "fis_id": fis_id,
+                "doc_no": fis.doc_no if fis else None,
+            }
+        )
     except ValidationError as e:
         db.session.rollback()
-        logging.warning("Kullanıcı/Veri hatası (Yeni Fiş): %s", e)
+        logging.warning("Kullanici/Veri hatasi (Yeni Fis): %s", e)
         return jsonify({"durum": "hata", "mesaj": str(e)}), 400
     except SQLAlchemyError:
         db.session.rollback()
-        logging.error("Veritabanı hatası (Yeni Fiş):", exc_info=True)
+        logging.error("Veritabani hatasi (Yeni Fis):", exc_info=True)
         return jsonify({"durum": "hata", "mesaj": t("api.db_save_error")}), 500
     except Exception:
         db.session.rollback()
-        logging.critical("Bilinmeyen kritik hata (Yeni Fiş):", exc_info=True)
+        logging.critical("Bilinmeyen kritik hata (Yeni Fis):", exc_info=True)
         return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
+
+
+@fis_bp.route("/api/fis_no_kontrol")
+def fis_no_kontrol():
+    """Mukerrer sevk yeri fis numarasi icin yumusak uyari kontrolu."""
+    fis_no = (request.args.get("fis_no") or "").strip()
+    fabrika_kodu = (request.args.get("fabrika_kodu") or "").strip() or None
+    exclude_id = request.args.get("exclude_id", type=int)
+    mevcut = FisService.find_duplicate_receipt_no(
+        fis_no, fabrika_kodu=fabrika_kodu, exclude_fis_id=exclude_id
+    )
+    if mevcut:
+        return jsonify(
+            {
+                "duplicate": True,
+                "doc_no": mevcut.doc_no,
+                "fis_id": mevcut.id,
+                "tarih": mevcut.tarih.strftime("%d.%m.%Y"),
+                "cari": mevcut.guncel_sevk_eden_cari,
+            }
+        )
+    return jsonify({"duplicate": False})
 
 
 @fis_bp.route("/fisleri_goruntule")
 def fisleri_goruntule():
     arsiv_modu = request.args.get("arsiv", "0") == "1"
-    fisler = (
-        Fis.query.options(
-            joinedload(Fis.cari),
-            joinedload(Fis.fabrika),
-            joinedload(Fis.detaylar),
-        )
-        .filter(Fis.aktif_mi.is_(not arsiv_modu))
-        .order_by(Fis.tarih.desc(), Fis.id.desc())
-        .all()
+    search = (request.args.get("q") or "").strip()
+    cari_kodu = (request.args.get("cari") or "").strip()
+    fabrika_kodu = (request.args.get("fabrika") or "").strip()
+    baslangic = (request.args.get("baslangic") or "").strip()
+    bitis = (request.args.get("bitis") or "").strip()
+    sort = (request.args.get("sort") or "tarih_desc").strip()
+    page = request.args.get("page", 1, type=int) or 1
+    per_page = current_app.config.get("ITEMS_PER_PAGE", 20)
+
+    pagination = FisService.list_fis_paginated(
+        arsiv_modu=arsiv_modu,
+        search=search,
+        cari_kodu=cari_kodu,
+        fabrika_kodu=fabrika_kodu,
+        baslangic=baslangic,
+        bitis=bitis,
+        sort=sort,
+        page=page,
+        per_page=per_page,
     )
     aktif_sayisi = Fis.query.filter(Fis.aktif_mi.is_(True)).count()
     arsiv_sayisi = Fis.query.filter(Fis.aktif_mi.is_(False)).count()
+    cariler = KartlarService.get_active_partners("cari")
+    fabrikalar = KartlarService.get_active_partners("fabrika")
+
     return render_template(
         "fis/list.html",
-        fisler=fisler,
+        fisler=pagination.items,
+        pagination=pagination,
         arsiv_modu=arsiv_modu,
         aktif_sayisi=aktif_sayisi,
         arsiv_sayisi=arsiv_sayisi,
+        cariler=cariler,
+        fabrikalar=fabrikalar,
+        filters={
+            "q": search,
+            "cari": cari_kodu,
+            "fabrika": fabrika_kodu,
+            "baslangic": baslangic,
+            "bitis": bitis,
+            "sort": sort,
+        },
     )
+
+
+def _get_fis_or_404(fis_id: int, include_bildirimler: bool = False) -> Fis:
+    opts = [joinedload(Fis.cari), joinedload(Fis.fabrika), joinedload(Fis.detaylar)]
+    if include_bildirimler:
+        opts.append(joinedload(Fis.bildirimler))
+    fis = db.session.query(Fis).options(*opts).filter(Fis.id == fis_id).first()
+    if not fis:
+        abort(404)
+    return fis
 
 
 @fis_bp.route("/fis_detay/<int:fis_id>")
 def fis_detay(fis_id):
-    fis = (
-        Fis.query.options(
-            joinedload(Fis.cari),
-            joinedload(Fis.fabrika),
-            joinedload(Fis.detaylar),
-        )
-        .get_or_404(fis_id)
+    fis = _get_fis_or_404(fis_id, include_bildirimler=True)
+    genel_toplam = sum((float(d.toplam_tutar) for d in fis.detaylar), 0.0)
+    gecmis = AuditService.recent_for_entity("Fis", fis.doc_no, limit=15)
+    return render_template(
+        "fis/detail.html", fis=fis, genel_toplam=genel_toplam, gecmis=gecmis
     )
-    genel_toplam = sum(d.toplam_tutar for d in fis.detaylar)
-    return render_template("fis/detail.html", fis=fis, genel_toplam=genel_toplam)
 
 
 @fis_bp.route("/fis_arsivle/<int:fis_id>", methods=["POST"])
@@ -99,7 +166,7 @@ def fis_arsivle(fis_id):
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
-        logging.error("Fiş arşivleme hatası (%s):", fis_id, exc_info=True)
+        logging.error("Fis arsivleme hatasi (%s):", fis_id, exc_info=True)
         flash(t("flash.fis_archive_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule"))
 
@@ -113,7 +180,7 @@ def fis_geri_yukle(fis_id):
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
-        logging.error("Fiş geri yükleme hatası (%s):", fis_id, exc_info=True)
+        logging.error("Fis geri yukleme hatasi (%s):", fis_id, exc_info=True)
         flash(t("flash.fis_restore_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule", arsiv=1))
 
@@ -127,7 +194,7 @@ def fis_sil(fis_id):
         flash(str(e), "danger")
     except SQLAlchemyError:
         db.session.rollback()
-        logging.error("Fiş kalıcı silme hatası (%s):", fis_id, exc_info=True)
+        logging.error("Fis kalici silme hatasi (%s):", fis_id, exc_info=True)
         flash(t("flash.fis_delete_db_error"), "danger")
     return redirect(url_for("fis.fisleri_goruntule"))
 
@@ -146,36 +213,33 @@ def fis_duzenle(fis_id):
             return jsonify({"durum": "hata", "mesaj": str(e)}), 404
         except ValidationError as e:
             db.session.rollback()
-            logging.warning("Kullanıcı/Veri hatası (Fiş Düzenle %s): %s", fis_id, e)
+            logging.warning("Kullanici/Veri hatasi (Fis Duzenle %s): %s", fis_id, e)
             return jsonify({"durum": "hata", "mesaj": str(e)}), 400
         except SQLAlchemyError:
             db.session.rollback()
-            logging.error("Veritabanı hatası (Fiş Düzenle %s):", fis_id, exc_info=True)
+            logging.error("Veritabani hatasi (Fis Duzenle %s):", fis_id, exc_info=True)
             return jsonify({"durum": "hata", "mesaj": t("api.db_update_error")}), 500
         except Exception:
             db.session.rollback()
-            logging.critical("Bilinmeyen kritik hata (Fiş Düzenle %s):", fis_id, exc_info=True)
+            logging.critical("Bilinmeyen kritik hata (Fis Duzenle %s):", fis_id, exc_info=True)
             return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
 
-    fis = (
-        Fis.query.options(
-            joinedload(Fis.cari),
-            joinedload(Fis.fabrika),
-            joinedload(Fis.detaylar),
-        )
-        .get_or_404(fis_id)
-    )
+    fis = _get_fis_or_404(fis_id)
 
     cariler = (
-        Cari.query.filter(db.or_(Cari.aktif_mi.is_(True), Cari.firma_kodu == fis.cari_kodu))
-        .order_by(Cari.firma_adi)
+        Partner.query.filter(
+            Partner.partner_type == "cari",
+            db.or_(Partner.aktif_mi.is_(True), Partner.firma_kodu == fis.cari_kodu),
+        )
+        .order_by(Partner.firma_adi)
         .all()
     )
     fabrikalar = (
-        Fabrika.query.filter(
-            db.or_(Fabrika.aktif_mi.is_(True), Fabrika.firma_kodu == fis.fabrika_kodu)
+        Partner.query.filter(
+            Partner.partner_type == "fabrika",
+            db.or_(Partner.aktif_mi.is_(True), Partner.firma_kodu == fis.fabrika_kodu),
         )
-        .order_by(Fabrika.firma_adi)
+        .order_by(Partner.firma_adi)
         .all()
     )
 
@@ -183,10 +247,10 @@ def fis_duzenle(fis_id):
         {
             "agac_cinsi": d.agac_cinsi,
             "cap": d.cap,
-            "miktar": d.miktar,
+            "miktar": float(d.miktar),
             "birim": d.birim,
-            "birim_fiyat": d.birim_fiyat,
-            "toplam_tutar": d.toplam_tutar,
+            "birim_fiyat": float(d.birim_fiyat),
+            "toplam_tutar": float(d.toplam_tutar),
             "stok_disi": d.stok_disi,
         }
         for d in fis.detaylar
@@ -196,9 +260,10 @@ def fis_duzenle(fis_id):
         "fis/edit.html",
         fis=fis,
         detaylar_list=detaylar_list,
-        agac_cinsleri=AGAC_CINSLERI,
-        capler=CAPLER,
-        birimler=BIRIMLER,
+        agac_cinsleri=MasterDataService.get_active_product_names(),
+        capler=MasterDataService.get_active_options("cap"),
+        birimler=MasterDataService.get_active_options("birim"),
+        urun_varsayilanlari=MasterDataService.get_product_defaults_map(),
         cariler=cariler,
         fabrikalar=fabrikalar,
     )
@@ -206,18 +271,11 @@ def fis_duzenle(fis_id):
 
 @fis_bp.route("/tek_fis_excel/<int:fis_id>")
 def tek_fis_excel(fis_id):
-    fis = (
-        Fis.query.options(
-            joinedload(Fis.cari),
-            joinedload(Fis.fabrika),
-            joinedload(Fis.detaylar),
-        )
-        .get_or_404(fis_id)
-    )
+    fis = _get_fis_or_404(fis_id)
 
     veriler = [
         {
-            "Fiş No": fis.id,
+            "Fiş No": sanitize_excel_cell(fis.doc_no),
             "Tarih": fis.tarih.strftime("%d.%m.%Y"),
             "Sevk Eden Cari": sanitize_excel_cell(fis.guncel_sevk_eden_cari),
             "Fabrika": sanitize_excel_cell(fis.guncel_sevk_yeri_fabrika),
@@ -225,17 +283,19 @@ def tek_fis_excel(fis_id):
             "Plaka No": sanitize_excel_cell(fis.plaka_no),
             "Ağaç Cinsi": sanitize_excel_cell(t_domain("wood", d.agac_cinsi)),
             "Çap": sanitize_excel_cell(t_domain("diameter", d.cap)),
-            "Miktar": d.miktar,
+            "Miktar": float(d.miktar),
             "Birim": sanitize_excel_cell(t_domain("unit", d.birim)),
-            "Birim Fiyat": d.birim_fiyat,
-            "Toplam Tutar": d.toplam_tutar,
+            "Birim Fiyat": float(d.birim_fiyat),
+            "Toplam Tutar": float(d.toplam_tutar),
         }
         for d in fis.detaylar
     ]
 
+    safe_cari = sanitize_filename(fis.guncel_sevk_eden_cari, "cari")
+    safe_doc = sanitize_filename(fis.doc_no, f"Fis_{fis.id}")
     return jsonify(
         {
-            "filename": f"Fis_{fis.id}_{fis.guncel_sevk_eden_cari.replace(' ', '_')}_{fis.tarih}.xlsx",
+            "filename": f"{safe_doc}_{safe_cari}_{fis.tarih}.xlsx",
             "data": veriler,
         }
     )
@@ -243,15 +303,8 @@ def tek_fis_excel(fis_id):
 
 @fis_bp.route("/tek_fis_pdf/<int:fis_id>")
 def tek_fis_pdf(fis_id):
-    fis = (
-        Fis.query.options(
-            joinedload(Fis.cari),
-            joinedload(Fis.fabrika),
-            joinedload(Fis.detaylar),
-        )
-        .get_or_404(fis_id)
-    )
-    genel_toplam = sum(d.toplam_tutar for d in fis.detaylar)
+    fis = _get_fis_or_404(fis_id)
+    genel_toplam = sum((float(d.toplam_tutar) for d in fis.detaylar), 0.0)
     return render_template(
         "pdf/fis_pdf.html",
         fis=fis,

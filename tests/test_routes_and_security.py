@@ -1,9 +1,23 @@
 def test_pages_render_with_h1_and_health_check(client):
-    for route in ["/", "/yeni_fis", "/fisleri_goruntule", "/kartlar", "/stoklar", "/raporlar"]:
+    routes = [
+        "/",
+        "/yeni_fis",
+        "/fisleri_goruntule",
+        "/kartlar",
+        "/stoklar",
+        "/stoklar?tab=gecmis",
+        "/raporlar",
+        "/analiz",
+        "/sistem?tab=audit",
+        "/sistem?tab=anaveri",
+        "/sistem?tab=seriler",
+        "/sistem?tab=yedek",
+    ]
+    for route in routes:
         res = client.get(route)
-        assert res.status_code == 200
+        assert res.status_code == 200, f"{route} returned {res.status_code}"
         html = res.get_data(as_text=True)
-        assert "<h1" in html
+        assert "<h1" in html, f"{route} missing <h1>"
 
     health = client.get("/health")
     assert health.status_code == 200
@@ -15,6 +29,10 @@ def test_branded_404_page_and_api_json_404(client):
     assert res_html.status_code == 404
     assert "Sayfa Bulunamadı" in res_html.get_data(as_text=True)
 
+    res_api = client.get("/api/olmayan")
+    assert res_api.status_code == 404
+    assert res_api.get_json()["durum"] == "hata"
+
 
 def test_csrf_blocks_unauthenticated_post_without_token(csrf_client):
     res = csrf_client.post("/kart_ekle/cari", data={"firma_adi": "Test"})
@@ -23,14 +41,14 @@ def test_csrf_blocks_unauthenticated_post_without_token(csrf_client):
 
 def test_stok_onayla_preserves_bekleyen_tab(client):
     from app.extensions import db
-    from app.models import Cari, StokBildirim
+    from app.models import Partner, StokBildirim
 
-    db.session.add(Cari(firma_kodu="C-001", firma_adi="Test Koop", aktif_mi=True))
+    db.session.add(Partner(firma_kodu="C-001", partner_type="cari", firma_adi="Test Koop", aktif_mi=True))
     b = StokBildirim(
         tip="dusum",
         cari_kodu="C-001",
         kalem="Kayın Odun",
-        islem_miktari=5.0,
+        islem_miktari=5,
         birim="Ton",
         durum="bekliyor",
     )

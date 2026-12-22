@@ -13,132 +13,270 @@
     <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
 </head>
 
-<body class="d-flex flex-column min-vh-100">
+<body class="erp-body">
     <a href="#main-content" class="skip-link">{{ t('nav.skip_link') }}</a>
+    <div class="erp-sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
-    <!-- ─── Navbar ─── -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top" aria-label="{{ t('nav.main_menu_label') }}">
-        <div class="container-fluid px-3 px-lg-4 align-items-start align-items-lg-center flex-nowrap">
-            <div class="container px-0 px-lg-2 d-flex flex-wrap align-items-center justify-content-between navbar-main-container">
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                        aria-controls="navbarNav" aria-expanded="false" aria-label="{{ t('nav.toggle_menu_label') }}">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <a class="navbar-brand navbar-brand-custom d-inline-flex align-items-center" href="{{ url_for('main.index') }}">
-                    <i class="bi bi-tree-fill me-2" aria-hidden="true"></i>
-                    <span>WoodERP</span>
-                </a>
-                <div class="collapse navbar-collapse" id="navbarNav">
-                    <ul class="navbar-nav ms-auto align-items-lg-center">
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="main.index" href="{{ url_for('main.index') }}">
-                                <i class="bi bi-house-door-fill me-1" aria-hidden="true"></i> {{ t('nav.home') }}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}">
-                                <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> {{ t('nav.new_fis') }}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="fis.fisleri_goruntule" href="{{ url_for('fis.fisleri_goruntule') }}">
-                                <i class="bi bi-list-ul me-1" aria-hidden="true"></i> {{ t('nav.fis_list') }}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="kartlar.kartlar" href="{{ url_for('kartlar.kartlar') }}">
-                                <i class="bi bi-person-badge-fill me-1" aria-hidden="true"></i> {{ t('nav.kartlar') }}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}">
-                                <i class="bi bi-box-seam me-1" aria-hidden="true"></i> {{ t('nav.stoklar') }}
-                                {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
-                                <span class="badge bg-danger rounded-pill ms-1">
-                                    {{ bekleyen_bildirim_sayisi }}
-                                    <span class="visually-hidden">{{ t('nav.pending_badge_sr') }}</span>
-                                </span>
-                                {% endif %}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}">
-                                <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i> {{ t('nav.rapor') }}
-                            </a>
-                        </li>
-                    </ul>
+    <div class="erp-shell">
+        <!-- ─── ERP Left Sidebar ─── -->
+        <aside class="erp-sidebar" id="erpSidebar" aria-label="{{ t('nav.main_menu_label') }}">
+            <a class="erp-brand" href="{{ url_for('main.index') }}">
+                <span class="erp-brand-icon"><i class="bi bi-tree-fill" aria-hidden="true"></i></span>
+                <span class="erp-brand-text">
+                    <strong>WoodERP</strong>
+                    <small>Sevkiyat &amp; Stok</small>
+                </span>
+            </a>
+
+            <nav class="flex-grow-1 pb-3">
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_general') }}</div>
+                    <a class="erp-nav-link" data-ep="main.index" href="{{ url_for('main.index') }}">
+                        <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.home') }}</span>
+                    </a>
                 </div>
+
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_operations') }}</div>
+                    <a class="erp-nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}">
+                        <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.new_fis') }}</span>
+                    </a>
+                    <a class="erp-nav-link" data-ep="fis.fisleri_goruntule,fis.fis_detay,fis.fis_duzenle" href="{{ url_for('fis.fisleri_goruntule') }}">
+                        <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                        <span>{{ t('nav.fis_list') }}</span>
+                    </a>
+                </div>
+
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_inventory') }}</div>
+                    <a class="erp-nav-link" data-ep="stoklar.stoklar" data-tab-exclude="gecmis" href="{{ url_for('stoklar.stoklar') }}">
+                        <i class="bi bi-box-seam-fill" aria-hidden="true"></i>
+                        <span class="flex-grow-1">{{ t('nav.stoklar') }}</span>
+                        {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
+                        <span class="badge bg-danger rounded-pill">
+                            {{ bekleyen_bildirim_sayisi }}
+                            <span class="visually-hidden">{{ t('nav.pending_badge_sr') }}</span>
+                        </span>
+                        {% endif %}
+                    </a>
+                    <a class="erp-nav-link" data-ep="stoklar.stoklar" data-tab="gecmis" href="{{ url_for('stoklar.stoklar', tab='gecmis') }}">
+                        <i class="bi bi-journal-text" aria-hidden="true"></i>
+                        <span>{{ t('nav.ledger') }}</span>
+                    </a>
+                </div>
+
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_partners') }}</div>
+                    <a class="erp-nav-link" data-ep="kartlar.kartlar,kartlar.kart_detay" href="{{ url_for('kartlar.kartlar') }}">
+                        <i class="bi bi-person-badge-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.kartlar') }}</span>
+                    </a>
+                </div>
+
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_analytics') }}</div>
+                    <a class="erp-nav-link" data-ep="analiz.analiz" href="{{ url_for('analiz.analiz') }}">
+                        <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.analiz') }}</span>
+                    </a>
+                    <a class="erp-nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}">
+                        <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.rapor') }}</span>
+                    </a>
+                </div>
+
+                <div class="erp-nav-group">
+                    <div class="erp-nav-label">{{ t('nav.group_system') }}</div>
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="audit" href="{{ url_for('sistem.sistem', tab='audit') }}">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i>
+                        <span>{{ t('nav.sistem') }}</span>
+                    </a>
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="anaveri" href="{{ url_for('sistem.sistem', tab='anaveri') }}">
+                        <i class="bi bi-tags-fill" aria-hidden="true"></i>
+                        <span>{{ t('nav.master_data') }}</span>
+                    </a>
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="yedek" href="{{ url_for('sistem.sistem', tab='yedek') }}">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <span>{{ t('nav.backups') }}</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="erp-sidebar-footer d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-database-check me-1 text-success" aria-hidden="true"></i> SQLite · WAL</span>
+                <span>v2.0</span>
+            </div>
+        </aside>
+
+        <!-- ─── Main Column ─── -->
+        <div class="erp-main">
+            <header class="erp-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-light btn-sm d-lg-none border" id="sidebarToggleBtn"
+                            aria-controls="erpSidebar" aria-label="{{ t('nav.toggle_menu_label') }}">
+                        <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="erp-quick-search-btn" data-bs-toggle="modal" data-bs-target="#quickSearchModal">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <span class="erp-search-label">{{ t('nav.quick_search_btn') }}</span>
+                        <span class="erp-kbd">Ctrl+K</span>
+                    </button>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <div class="dropdown">
+                        <button type="button"
+                                class="btn btn-sm btn-light border position-relative d-inline-flex align-items-center"
+                                id="notifDropdownBtn"
+                                data-bs-toggle="dropdown"
+                                data-bs-auto-close="outside"
+                                aria-expanded="false"
+                                aria-label="{{ t('notif.header_title') }}">
+                            <i class="bi bi-bell-fill text-secondary" aria-hidden="true"></i>
+                            {% if genel_bildirim_okunmamis and genel_bildirim_okunmamis > 0 %}
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem;">
+                                {{ genel_bildirim_okunmamis }}
+                            </span>
+                            {% endif %}
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow border-0 erp-notif-menu p-0" aria-labelledby="notifDropdownBtn">
+                            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light rounded-top-3">
+                                <span class="fw-bold small text-ma-dark">{{ t('notif.header_title') }}</span>
+                                {% if genel_bildirim_okunmamis and genel_bildirim_okunmamis > 0 %}
+                                <form method="POST" action="{{ url_for('main.bildirim_tumunu_okundu') }}" class="m-0">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none text-success fw-semibold" style="font-size:0.75rem;">
+                                        {{ t('notif.mark_all_read') }}
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            {% if genel_bildirimler %}
+                            <div class="erp-notif-list">
+                                {% for n in genel_bildirimler %}
+                                <form method="POST" action="{{ url_for('main.bildirim_okundu', notif_id=n.id) }}" class="m-0">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="dropdown-item erp-notif-item d-flex align-items-start gap-2 px-3 py-2 {% if not n.is_read %}unread{% endif %}">
+                                        <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 mt-1"
+                                              style="width:30px;height:30px;background:{{ n.bg }};color:{{ n.fg }};font-size:0.85rem;">
+                                            <i class="bi {{ n.icon }}" aria-hidden="true"></i>
+                                        </span>
+                                        <span class="flex-grow-1 text-start text-wrap">
+                                            <span class="d-flex justify-content-between align-items-center gap-2">
+                                                <strong class="small text-dark">{{ n.title }}</strong>
+                                                {% if not n.is_read %}<span class="erp-notif-dot" aria-hidden="true"></span>{% endif %}
+                                            </span>
+                                            <span class="d-block text-muted" style="font-size:0.77rem;">{{ n.message }}</span>
+                                        </span>
+                                    </button>
+                                </form>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="text-center text-muted small py-4 px-3">
+                                <i class="bi bi-check2-circle fs-4 text-success d-block mb-1" aria-hidden="true"></i>
+                                {{ t('notif.empty') }}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <span class="erp-actor-pill" title="{{ t('nav.actor_tooltip') }}">
+                        <i class="bi bi-person-circle" aria-hidden="true"></i>
+                        <span>{{ current_actor }}</span>
+                    </span>
+
+                    <div class="dropdown lang-dropdown flex-shrink-0">
+                        <button class="btn btn-sm lang-dropdown-btn dropdown-toggle d-inline-flex align-items-center gap-1"
+                                type="button" id="langDropdownBtn" data-bs-toggle="dropdown"
+                                aria-expanded="false" aria-label="{{ t('nav.language_switcher') }}">
+                            <i class="bi bi-globe2" aria-hidden="true"></i>
+                            <span>{{ current_lang | upper }}</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 lang-dropdown-menu" aria-labelledby="langDropdownBtn">
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'tr' %}active{% endif %}"
+                                   href="{{ url_for('main.set_lang', lang='tr') }}"
+                                   {% if current_lang == 'tr' %}aria-current="true"{% endif %}>
+                                    <span>TR — Türkçe</span>
+                                    {% if current_lang == 'tr' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'ru' %}active{% endif %}"
+                                   href="{{ url_for('main.set_lang', lang='ru') }}"
+                                   {% if current_lang == 'ru' %}aria-current="true"{% endif %}>
+                                    <span>RU — Русский</span>
+                                    {% if current_lang == 'ru' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ─── Flash Messages ─── -->
+            <div class="toast-container-custom" aria-live="polite">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ t('nav.close_alert_label') }}"></button>
+                </div>
+                {% endfor %}
+                {% endif %}
+                {% endwith %}
             </div>
 
-            <div class="dropdown lang-dropdown flex-shrink-0 ms-2 ms-lg-3 mt-1 mt-lg-0">
-                <button class="btn btn-sm lang-dropdown-btn dropdown-toggle d-inline-flex align-items-center gap-1"
-                        type="button"
-                        id="langDropdownBtn"
-                        data-bs-toggle="dropdown"
-                        aria-expanded="false"
-                        aria-label="{{ t('nav.language_switcher') }}">
-                    <i class="bi bi-globe2" aria-hidden="true"></i>
-                    <span>{{ current_lang | upper }}</span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow border-0 lang-dropdown-menu" aria-labelledby="langDropdownBtn">
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'tr' %}active{% endif %}"
-                           href="{{ url_for('main.set_lang', lang='tr') }}"
-                           {% if current_lang == 'tr' %}aria-current="true"{% endif %}>
-                            <span>TR — Türkçe</span>
-                            {% if current_lang == 'tr' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
-                        </a>
-                    </li>
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center justify-content-between {% if current_lang == 'ru' %}active{% endif %}"
-                           href="{{ url_for('main.set_lang', lang='ru') }}"
-                           {% if current_lang == 'ru' %}aria-current="true"{% endif %}>
-                            <span>RU — Русский</span>
-                            {% if current_lang == 'ru' %}<i class="bi bi-check2 ms-2" aria-hidden="true"></i>{% endif %}
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+            <!-- ─── Main Content ─── -->
+            <main id="main-content" class="erp-content">
+                {% block content %}{% endblock %}
+            </main>
 
-    <!-- ─── Flash Messages ─── -->
-    <div class="toast-container-custom" aria-live="polite">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-        {% for category, message in messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ t('nav.close_alert_label') }}"></button>
+            <footer class="erp-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-tree-fill text-success me-1" aria-hidden="true"></i> {{ t('nav.footer') }} &copy; 2026</span>
+                <span class="small text-muted">v2.0</span>
+            </footer>
         </div>
-        {% endfor %}
-        {% endif %}
-        {% endwith %}
     </div>
 
-    <!-- ─── Main Content ─── -->
-    <main id="main-content" class="container py-4 flex-grow-1">
-        {% block content %}{% endblock %}
-    </main>
-
-    <!-- ─── Footer ─── -->
-    <footer class="footer-custom text-center">
-        <div class="container">
-            <i class="bi bi-tree-fill me-1" aria-hidden="true"></i>
-            {{ t('nav.footer') }} &copy; 2026
+    <!-- ─── Global Quick Search Modal (Ctrl+K) ─── -->
+    <div class="modal fade" id="quickSearchModal" tabindex="-1" aria-labelledby="quickSearchTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom bg-light py-2 px-3">
+                    <h2 class="modal-title h6 fw-bold mb-0" id="quickSearchTitle">
+                        <i class="bi bi-command me-1 text-success" aria-hidden="true"></i> {{ t('nav.quick_search_title') }}
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="input-group input-group-lg mb-3">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted" aria-hidden="true"></i></span>
+                        <input type="text" class="form-control border-start-0" id="quickSearchInput"
+                               placeholder="{{ t('nav.quick_search_placeholder') }}" autocomplete="off">
+                    </div>
+                    <div id="quickSearchResults" class="list-group list-group-flush">
+                        <div class="text-muted small text-center py-3">{{ t('nav.quick_search_empty') }}</div>
+                    </div>
+                </div>
+            </div>
         </div>
-    </footer>
+    </div>
 
     <!-- ─── Global Confirmation Modal ─── -->
     <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; background: rgba(255, 255, 255, 0.97);">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; background: rgba(255, 255, 255, 0.98);">
                 <div class="modal-header border-0 pb-0">
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
                 </div>
                 <div class="modal-body text-center pt-0 px-4 pb-4">
-                    <div class="confirm-icon-wrapper mb-4">
-                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3.5rem;" aria-hidden="true"></i>
+                    <div class="confirm-icon-wrapper mb-3">
+                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3.2rem;" aria-hidden="true"></i>
                     </div>
                     <h4 class="fw-bold mb-2" id="confirmModalTitle">{{ t('common.confirm_title') }}</h4>
                     <p class="text-muted mb-4" id="confirmModalMessage">{{ t('common.confirm_default_msg') }}</p>
@@ -176,12 +314,104 @@
 
         (function () {
             const endpoint = "{{ request.endpoint or '' }}";
-            document.querySelectorAll(".navbar-custom .nav-link[data-ep]").forEach(function (el) {
-                if (el.dataset.ep === endpoint) {
-                    el.classList.add("active");
-                    el.setAttribute("aria-current", "page");
+            const currentTab = new URLSearchParams(window.location.search).get("tab") || "";
+            document.querySelectorAll(".erp-sidebar .erp-nav-link[data-ep]").forEach(function (el) {
+                const eps = el.dataset.ep.split(",").map(s => s.trim());
+                if (!eps.includes(endpoint)) return;
+                if (el.dataset.tab) {
+                    const effectiveTab = currentTab || (endpoint === "sistem.sistem" ? "audit" : "");
+                    if (el.dataset.tab === "audit" && effectiveTab === "seriler") {
+                        el.classList.add("active");
+                        el.setAttribute("aria-current", "page");
+                    } else if (el.dataset.tab === effectiveTab) {
+                        el.classList.add("active");
+                        el.setAttribute("aria-current", "page");
+                    }
+                    return;
+                }
+                if (el.dataset.tabExclude && currentTab === el.dataset.tabExclude) return;
+                el.classList.add("active");
+                el.setAttribute("aria-current", "page");
+            });
+
+            const toggleBtn = document.getElementById("sidebarToggleBtn");
+            const backdrop = document.getElementById("sidebarBackdrop");
+            if (toggleBtn) {
+                toggleBtn.addEventListener("click", function () {
+                    document.body.classList.toggle("erp-sidebar-open");
+                });
+            }
+            if (backdrop) {
+                backdrop.addEventListener("click", function () {
+                    document.body.classList.remove("erp-sidebar-open");
+                });
+            }
+
+            // Ctrl+K Quick Search Palette
+            const qsModalEl = document.getElementById("quickSearchModal");
+            const qsInput = document.getElementById("quickSearchInput");
+            const qsResults = document.getElementById("quickSearchResults");
+            let qsTimer = null;
+
+            function escapeHtml(val) {
+                return String(val ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            document.addEventListener("keydown", function (e) {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+                    e.preventDefault();
+                    bootstrap.Modal.getOrCreateInstance(qsModalEl).show();
                 }
             });
+
+            if (qsModalEl) {
+                qsModalEl.addEventListener("shown.bs.modal", function () {
+                    qsInput.focus();
+                    qsInput.select();
+                });
+            }
+
+            if (qsInput) {
+                qsInput.addEventListener("input", function () {
+                    const q = qsInput.value.trim();
+                    clearTimeout(qsTimer);
+                    if (q.length < 2) {
+                        qsResults.innerHTML = `<div class="text-muted small text-center py-3">${escapeHtml(window.t("js.quick_search_empty"))}</div>`;
+                        return;
+                    }
+                    qsResults.innerHTML = `<div class="text-muted small text-center py-3">${escapeHtml(window.t("js.quick_search_loading"))}</div>`;
+                    qsTimer = setTimeout(async function () {
+                        try {
+                            const res = await fetch(`/api/quick_search?q=${encodeURIComponent(q)}`);
+                            const data = await res.json();
+                            const items = data.results || [];
+                            if (!items.length) {
+                                qsResults.innerHTML = `<div class="text-muted small text-center py-3">${escapeHtml(window.t("js.quick_search_none"))}</div>`;
+                                return;
+                            }
+                            qsResults.innerHTML = items.map(item => `
+                                <a href="${escapeHtml(item.url)}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2 rounded-3 border-0 mb-1">
+                                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;flex:0 0 36px;background:${escapeHtml(item.bg || '#e8f5e9')};color:${escapeHtml(item.fg || '#1b5e20')};">
+                                        <i class="bi ${escapeHtml(item.icon)}" aria-hidden="true"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-dark text-truncate">${escapeHtml(item.title)}</div>
+                                        <div class="small text-muted text-truncate">${escapeHtml(item.subtitle)}</div>
+                                    </div>
+                                    <i class="bi bi-chevron-right ms-auto text-muted" aria-hidden="true"></i>
+                                </a>
+                            `).join("");
+                        } catch (_) {
+                            qsResults.innerHTML = `<div class="text-danger small text-center py-3">${escapeHtml(window.t("js.connection_error"))}</div>`;
+                        }
+                    }, 180);
+                });
+            }
         })();
 
         let confirmCallback = null;
@@ -202,6 +432,15 @@
             const modalEl = document.getElementById("confirmModal");
             const modal = bootstrap.Modal.getInstance(modalEl);
             if (modal) modal.hide();
+        });
+
+        document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
+            new bootstrap.Popover(el, {
+                container: "body",
+                customClass: "erp-help-popover",
+                html: false,
+                trigger: "hover focus"
+            });
         });
     </script>
     {% block scripts %}{% endblock %}

@@ -1,17 +1,18 @@
 <!-- Bu şablon tam bir HTML dokümanı değil, fragment olarak yüklenir -->
 <style>
     #rapor-pdf-container { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; color: #333; padding: 20px; background: white; }
-    #rapor-pdf-container .header { text-align: center; margin-bottom: 20px; }
+    #rapor-pdf-container .header { text-align: center; margin-bottom: 18px; }
     #rapor-pdf-container .header h1 { color: #1B5E20; margin: 0 0 5px 0; font-size: 22px; }
     #rapor-pdf-container .header h3 { margin: 0; font-size: 13px; font-weight: normal; }
-    #rapor-pdf-container .filter-info { margin-bottom: 15px; font-weight: bold; font-size: 9px; color: #555; }
+    #rapor-pdf-container .filter-info { margin-bottom: 12px; font-weight: bold; font-size: 9px; color: #555; line-height: 1.5; }
+    #rapor-pdf-container .unit-summary { margin: 12px 0; padding: 8px 10px; background: #F0F5F0; border: 1px solid #C8E6C9; font-size: 9px; }
     #rapor-pdf-container .items-table { width: 100%; border-collapse: collapse; }
     #rapor-pdf-container .items-table thead { display: table-header-group; }
     #rapor-pdf-container .items-table th { background-color: #1B5E20; color: white; padding: 6px; text-align: center; border: 1px solid #1B5E20; font-size: 9px; }
     #rapor-pdf-container .items-table td { padding: 5px; border: 1px solid #ddd; text-align: center; font-size: 9px; overflow-wrap: anywhere; }
     #rapor-pdf-container .items-table tr { break-inside: avoid; page-break-inside: avoid; }
     #rapor-pdf-container .zebra-row { background-color: #F5F5F0; }
-    #rapor-pdf-container .footer { margin-top: 20px; text-align: right; font-style: italic; font-size: 9px; color: #666; }
+    #rapor-pdf-container .footer { margin-top: 18px; text-align: right; font-style: italic; font-size: 9px; color: #666; }
 </style>
 <div id="rapor-pdf-container">
     <div class="header">
@@ -20,8 +21,17 @@
     </div>
 
     <div class="filter-info">
-        {{ t('pdf.scope_label') }} {{ baslangic if baslangic else t('common.all') }} - {{ bitis if bitis else t('common.all') }}<br>
+        {{ t('pdf.scope_label') }}
+        {% if baslangic and bitis %}
+            {{ baslangic.strftime('%d.%m.%Y') }} – {{ bitis.strftime('%d.%m.%Y') }}
+        {% else %}
+            {{ t('raporlar.period_all_time') }}
+        {% endif %}
+        <br>
         {{ t('pdf.cari_label') }} {{ cari_isim }} | {{ t('pdf.fabrika_label') }} {{ fabrika_isim }}
+        {% if ek_filtreler %}
+            <br>{{ ek_filtreler | join(' | ') }}
+        {% endif %}
     </div>
 
     <table class="items-table">
@@ -43,7 +53,7 @@
         <tbody>
             {% for res in sonuclar %}
             <tr {% if loop.index0 % 2 == 1 %}class="zebra-row"{% endif %}>
-                <td>{{ res.id }}</td>
+                <td>{{ res.doc_no or res.id }}</td>
                 <td>{{ res.tarih.strftime('%d.%m.%Y') }}</td>
                 <td>{{ res.cari }}</td>
                 <td>{{ res.fabrika }}</td>
@@ -64,6 +74,15 @@
             </tr>
         </tfoot>
     </table>
+
+    {% if birim_ozeti %}
+    <div class="unit-summary">
+        <strong>{{ t('raporlar.unit_totals_title') }}:</strong>
+        {% for u in birim_ozeti %}
+            {{ "%.2f"|format(u.miktar) }} {{ u.label }}{% if not loop.last %} &nbsp;|&nbsp; {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <div class="footer">
         {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }}

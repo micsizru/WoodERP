@@ -6,14 +6,15 @@
     #fis-pdf-container .header h3 { margin: 0; font-size: 14px; font-weight: normal; }
     #fis-pdf-container .info-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
     #fis-pdf-container .info-table td { padding: 8px; border: 1px solid #ddd; overflow-wrap: anywhere; }
-    #fis-pdf-container .info-label { font-weight: bold; background-color: #f9f9f9; width: 30%; }
+    #fis-pdf-container .info-label { font-weight: bold; background-color: #f9f9f9; width: 25%; }
     #fis-pdf-container .items-table { width: 100%; border-collapse: collapse; }
     #fis-pdf-container .items-table thead { display: table-header-group; }
     #fis-pdf-container .items-table tr { break-inside: avoid; page-break-inside: avoid; }
     #fis-pdf-container .items-table th { background-color: #1B5E20; color: white; padding: 10px; text-align: center; border: 1px solid #1B5E20; }
     #fis-pdf-container .items-table td { padding: 8px; border: 1px solid #ddd; text-align: center; overflow-wrap: anywhere; }
     #fis-pdf-container .zebra-row { background-color: #F5F5F0; }
-    #fis-pdf-container .footer { margin-top: 30px; text-align: right; font-style: italic; font-size: 10px; color: #666; }
+    #fis-pdf-container .notes { margin-top: 15px; padding: 10px; border: 1px solid #ddd; background: #fafafa; font-size: 11px; }
+    #fis-pdf-container .footer { margin-top: 25px; text-align: right; font-style: italic; font-size: 10px; color: #666; }
 </style>
 <div id="fis-pdf-container">
     <div class="header">
@@ -23,7 +24,7 @@
 
     <table class="info-table">
         <tr>
-            <td class="info-label">{{ t('pdf.fis_no_colon') }}</td><td>#{{ fis.id }}</td>
+            <td class="info-label">{{ t('pdf.fis_no_colon') }}</td><td><strong>{{ fis.doc_no }}</strong> (#{{ fis.id }})</td>
             <td class="info-label">{{ t('pdf.date_colon') }}</td><td>{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
         </tr>
         <tr>
@@ -67,7 +68,13 @@
         </tfoot>
     </table>
 
+    {% if fis.notes %}
+    <div class="notes">
+        <strong>{{ t('fis.notes_title') }}:</strong> {{ fis.notes }}
+    </div>
+    {% endif %}
+
     <div class="footer">
-        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
+        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }} · {{ fis.created_by }}
     </div>
 </div>

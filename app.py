@@ -60,6 +60,10 @@ if __name__ == "__main__":
             from app.extensions import db
             with app.app_context():
                 db.create_all()
+                from app.services.master_data_service import MasterDataService
+                from app.services.sequence_service import SequenceService
+                MasterDataService.ensure_defaults()
+                SequenceService.ensure_core_sequences()
                 try:
                     from flask_migrate import stamp
                     stamp()

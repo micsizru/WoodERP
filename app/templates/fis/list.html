@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <h1 class="h2"><i class="bi bi-list-ul me-2" aria-hidden="true"></i>{{ t('fis.list_header') }}</h1>
+    <h1 class="h2"><i class="bi bi-receipt-cutoff me-2" aria-hidden="true"></i>{{ t('fis.list_header') }}</h1>
     <div class="d-flex flex-wrap gap-2 align-items-center">
         <div class="btn-group" role="group" aria-label="{{ t('fis.filter_aria') }}">
             <a href="{{ url_for('fis.fisleri_goruntule', arsiv=0) }}"
@@ -15,263 +15,241 @@
                 <i class="bi bi-archive me-1" aria-hidden="true"></i>{{ t('fis.archive_tab', count=arsiv_sayisi) }}
             </a>
         </div>
-        <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-ma-primary">
+        <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-ma-primary btn-sm">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> {{ t('fis.new_fis_btn') }}
         </a>
     </div>
 </div>
 
-{% if fisler %}
-<div class="table-responsive d-none d-md-block">
-    <table class="table table-ma table-hover mb-0">
-        <thead>
-            <tr>
-                <th scope="col">#</th>
-                <th scope="col">
-                    <button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold" onclick="sortTable(1)">
-                        <i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{ t('common.date') }}
-                    </button>
-                </th>
-                <th scope="col">
-                    <button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold" onclick="sortTable(2)">
-                        <i class="bi bi-sort-alpha-down me-1" aria-hidden="true"></i>{{ t('common.cari') }}
-                    </button>
-                </th>
-                <th scope="col">
-                    <button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold" onclick="sortTable(3)">
-                        <i class="bi bi-sort-alpha-down me-1" aria-hidden="true"></i>{{ t('fis.col_fabrika') }}
-                    </button>
-                </th>
-                <th scope="col">{{ t('fis.label_plate') }}</th>
-                <th scope="col">{{ t('fis.col_items') }}</th>
-                <th scope="col" class="text-center">{{ t('common.actions') }}</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for fis in fisler %}
-            <tr>
-                <td><strong>{{ fis.id }}</strong></td>
-                <td>{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
-                <td>{{ fis.guncel_sevk_eden_cari }}{% if fis.cari_kodu %} <small class="text-muted">({{ fis.cari_kodu }})</small>{% endif %}</td>
-                <td>{{ fis.guncel_sevk_yeri_fabrika }}{% if fis.fabrika_kodu %} <small class="text-muted">({{ fis.fabrika_kodu }})</small>{% endif %}</td>
-                <td>{{ fis.plaka_no }}</td>
-                <td>
-                    <span class="badge rounded-pill" style="background:var(--ma-primary);">
-                        {{ fis.detaylar | length }}
-                    </span>
-                </td>
-                <td class="text-center">
-                    <div class="d-flex justify-content-center gap-2">
-                        <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}"
-                           class="btn btn-table-action btn-ma-accent"
-                           title="{{ t('fis.btn_detail') }}"
-                           aria-label="{{ t('fis.aria_detail', id=fis.id) }}">
-                            <i class="bi bi-eye-fill" aria-hidden="true"></i>
-                        </a>
-                        <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}"
-                           class="btn btn-table-action btn-ma-info-subtle"
-                           title="{{ t('common.edit') }}"
-                           aria-label="{{ t('fis.aria_edit', id=fis.id) }}">
-                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                        </a>
-                        <div class="dropdown d-inline-block">
-                            <button class="btn btn-table-action btn-ma-success-subtle dropdown-toggle"
-                                    type="button"
-                                    data-bs-toggle="dropdown"
-                                    aria-expanded="false"
-                                    title="{{ t('fis.btn_download') }}"
-                                    aria-label="{{ t('fis.aria_download', id=fis.id) }}">
-                                <i class="bi bi-download" aria-hidden="true"></i>
-                            </button>
-                            <ul class="dropdown-menu shadow-sm border-0">
-                                <li>
-                                    <button type="button" class="dropdown-item js-fis-excel"
-                                            data-url="{{ url_for('fis.tek_fis_excel', fis_id=fis.id) }}">
-                                        <i class="bi bi-file-earmark-excel-fill me-2 text-success" aria-hidden="true"></i>{{ t('fis.download_excel') }}
-                                    </button>
-                                </li>
-                                <li>
-                                    <button type="button" class="dropdown-item js-fis-pdf"
-                                            data-url="{{ url_for('fis.tek_fis_pdf', fis_id=fis.id) }}"
-                                            data-filename="Fis_{{ fis.id }}_{{ fis.guncel_sevk_eden_cari | replace(' ', '_') }}">
-                                        <i class="bi bi-filetype-pdf me-2 text-danger" aria-hidden="true"></i>{{ t('fis.download_pdf') }}
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-                        {% if arsiv_modu %}
-                        <form method="POST" action="{{ url_for('fis.fis_geri_yukle', fis_id=fis.id) }}" class="d-inline">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-table-action btn-ma-success-subtle"
-                                    title="{{ t('fis.btn_restore') }}" aria-label="{{ t('fis.aria_restore', id=fis.id) }}">
-                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-                            </button>
-                        </form>
-                        {% endif %}
-                        <button type="button"
-                                class="btn btn-table-action btn-ma-danger"
-                                data-bs-toggle="modal"
-                                data-bs-target="#silModal"
-                                data-arsiv-url="{{ url_for('fis.fis_arsivle', fis_id=fis.id) }}"
-                                data-sil-url="{{ url_for('fis.fis_sil', fis_id=fis.id) }}"
-                                data-fis-id="{{ fis.id }}"
-                                title="{{ t('fis.btn_archive_or_delete_title') }}"
-                                aria-label="{{ t('fis.aria_archive_or_delete', id=fis.id) }}">
-                            <i class="bi bi-trash3-fill" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<div class="d-md-none mb-3">
-    <label for="mobileSortSelect" class="visually-hidden">{{ t('fis.mobile_sort_sr') }}</label>
-    <div class="input-group">
-        <span class="input-group-text bg-ma-primary text-white border-0" style="border-radius: 12px 0 0 12px;">
-            <i class="bi bi-sort-down-alt" aria-hidden="true"></i>
-        </span>
-        <select class="form-select border-0 shadow-sm" id="mobileSortSelect" onchange="sortMobileCards()" style="border-radius: 0 12px 12px 0; font-weight: 600;">
-            <option value="tarih_desc" selected>{{ t('fis.sort_date_desc') }}</option>
-            <option value="tarih_asc">{{ t('fis.sort_date_asc') }}</option>
-            <option value="cari_asc">{{ t('fis.sort_cari_asc') }}</option>
-            <option value="cari_desc">{{ t('fis.sort_cari_desc') }}</option>
-            <option value="fabrika_asc">{{ t('fis.sort_fabrika_asc') }}</option>
-            <option value="fabrika_desc">{{ t('fis.sort_fabrika_desc') }}</option>
-        </select>
-    </div>
-</div>
-
-<div class="d-md-none" id="mobileCardsContainer">
-    {% for fis in fisler %}
-    <div class="fis-card-mobile card shadow-sm mb-3 border-0" style="border-radius: 16px; overflow: hidden;">
-        <div class="card-body p-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">#{{ fis.id }}</span>
-                <span class="text-muted fw-bold"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ fis.tarih.strftime('%d.%m.%Y') }}</span>
-            </div>
-
-            <h2 class="h5 fw-bolder mb-1 text-dark">{{ fis.guncel_sevk_eden_cari }}</h2>
-            <div class="mb-3">
-                <div class="d-flex align-items-center text-secondary mb-1">
-                    <i class="bi bi-building me-2" aria-hidden="true"></i>
-                    <span class="fw-bold">{{ fis.guncel_sevk_yeri_fabrika }}</span>
-                </div>
-                <div class="row g-0">
-                    <div class="col-6 text-muted small">
-                        <i class="bi bi-truck me-1" aria-hidden="true"></i> {{ fis.plaka_no }}
-                    </div>
-                    <div class="col-6 text-muted small text-end">
-                        <i class="bi bi-box-seam me-1" aria-hidden="true"></i> {{ t('fis.row_count', count=fis.detaylar | length) }}
-                    </div>
-                </div>
-            </div>
-
-            <div class="d-flex flex-column gap-2 mt-3">
-                <div class="d-flex gap-2">
-                    <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="btn btn-ma-accent w-100 py-3 fw-bold fs-6">
-                        <i class="bi bi-eye-fill me-2" aria-hidden="true"></i> {{ t('fis.btn_detail') }}
-                    </a>
-                    <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-ma-info-subtle w-100 py-3 fw-bold fs-6">
-                        <i class="bi bi-pencil-square me-2" aria-hidden="true"></i> {{ t('common.edit') }}
-                    </a>
-                </div>
-                <div class="d-flex gap-2">
-                    <div class="dropdown w-100">
-                        <button class="btn btn-ma-success-subtle w-100 py-2 fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-download me-2" aria-hidden="true"></i> {{ t('fis.btn_download') }}
-                        </button>
-                        <ul class="dropdown-menu w-100 shadow-sm border-0 mt-1">
-                            <li>
-                                <button type="button" class="dropdown-item py-2 js-fis-excel"
-                                        data-url="{{ url_for('fis.tek_fis_excel', fis_id=fis.id) }}">
-                                    <i class="bi bi-file-earmark-excel-fill me-2 text-success" aria-hidden="true"></i>{{ t('fis.download_excel') }}
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" class="dropdown-item py-2 js-fis-pdf"
-                                        data-url="{{ url_for('fis.tek_fis_pdf', fis_id=fis.id) }}"
-                                        data-filename="Fis_{{ fis.id }}_{{ fis.guncel_sevk_eden_cari | replace(' ', '_') }}">
-                                    <i class="bi bi-filetype-pdf me-2 text-danger" aria-hidden="true"></i>{{ t('fis.download_pdf') }}
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-                    {% if arsiv_modu %}
-                    <form method="POST" action="{{ url_for('fis.fis_geri_yukle', fis_id=fis.id) }}" class="w-100">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-success w-100 py-2 fw-bold">
-                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> {{ t('fis.btn_restore') }}
-                        </button>
-                    </form>
-                    {% endif %}
-                    <button type="button"
-                            class="btn btn-ma-danger w-100 py-2 fw-bold"
-                            data-bs-toggle="modal"
-                            data-bs-target="#silModal"
-                            data-arsiv-url="{{ url_for('fis.fis_arsivle', fis_id=fis.id) }}"
-                            data-sil-url="{{ url_for('fis.fis_sil', fis_id=fis.id) }}"
-                            data-fis-id="{{ fis.id }}">
-                        <i class="bi bi-trash3-fill me-2" aria-hidden="true"></i> {% if arsiv_modu %}{{ t('common.delete') }}{% else %}{{ t('fis.archive_or_delete_btn') }}{% endif %}
-                    </button>
-                </div>
-            </div>
+<!-- Sunucu Tarafli Arama, Filtreleme & Siralama -->
+<form method="GET" action="{{ url_for('fis.fisleri_goruntule') }}" class="erp-panel p-3 mb-3 erp-filter-row">
+    <input type="hidden" name="arsiv" value="{{ 1 if arsiv_modu else 0 }}">
+    <div class="row g-2 align-items-center mb-2">
+        <div class="col-12 col-md-6">
+            <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm"
+                   placeholder="{{ t('fis.search_placeholder') }}">
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="cari" class="form-select form-select-sm">
+                <option value="">{{ t('fis.all_cariler') }}</option>
+                {% for c in cariler %}
+                <option value="{{ c.firma_kodu }}" {% if filters.cari == c.firma_kodu %}selected{% endif %}>{{ c.firma_adi }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="fabrika" class="form-select form-select-sm">
+                <option value="">{{ t('fis.all_fabrikalar') }}</option>
+                {% for f in fabrikalar %}
+                <option value="{{ f.firma_kodu }}" {% if filters.fabrika == f.firma_kodu %}selected{% endif %}>{{ f.firma_adi }}</option>
+                {% endfor %}
+            </select>
         </div>
     </div>
-    {% endfor %}
-</div>
+    <div class="row g-2 align-items-center">
+        <div class="col-6 col-md-3">
+            <input type="date" name="baslangic" value="{{ filters.baslangic }}" class="form-control form-control-sm" title="{{ t('common.date') }}">
+        </div>
+        <div class="col-6 col-md-3">
+            <input type="date" name="bitis" value="{{ filters.bitis }}" class="form-control form-control-sm" title="{{ t('common.date') }}">
+        </div>
+        <div class="col-8 col-md-3">
+            <select name="sort" class="form-select form-select-sm">
+                <option value="tarih_desc" {% if filters.sort == 'tarih_desc' %}selected{% endif %}>{{ t('fis.sort_date_desc') }}</option>
+                <option value="tarih_asc" {% if filters.sort == 'tarih_asc' %}selected{% endif %}>{{ t('fis.sort_date_asc') }}</option>
+                <option value="tutar_desc" {% if filters.sort == 'tutar_desc' %}selected{% endif %}>{{ t('fis.sort_total_desc') }}</option>
+                <option value="tutar_asc" {% if filters.sort == 'tutar_asc' %}selected{% endif %}>{{ t('fis.sort_total_asc') }}</option>
+                <option value="cari_asc" {% if filters.sort == 'cari_asc' %}selected{% endif %}>{{ t('fis.sort_cari_asc') }}</option>
+                <option value="cari_desc" {% if filters.sort == 'cari_desc' %}selected{% endif %}>{{ t('fis.sort_cari_desc') }}</option>
+            </select>
+        </div>
+        <div class="col-4 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-ma-primary btn-sm flex-grow-1">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>{{ t('fis.filter_btn') }}
+            </button>
+            <a href="{{ url_for('fis.fisleri_goruntule', arsiv=1 if arsiv_modu else 0) }}" class="btn btn-light border btn-sm px-2" title="{{ t('fis.clear_btn') }}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+</form>
 
+{% if fisler %}
+<div class="erp-panel">
+    <div class="table-responsive">
+        <table class="table table-ma table-compact table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">{{ t('fis.doc_no') }}</th>
+                    <th scope="col">{{ t('common.date') }}</th>
+                    <th scope="col">{{ t('common.cari') }}</th>
+                    <th scope="col">{{ t('fis.col_fabrika') }}</th>
+                    <th scope="col">{{ t('fis.label_plate') }}</th>
+                    <th scope="col" class="text-center">{{ t('fis.col_items') }}</th>
+                    <th scope="col" class="text-end">{{ t('fis.col_total') }}</th>
+                    <th scope="col" class="text-center">{{ t('fis.col_status') }}</th>
+                    <th scope="col" class="text-center">{{ t('common.actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fis in fisler %}
+                {% set st = fis.stok_durumu %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="erp-doc-pill text-decoration-none">{{ fis.doc_no }}</a>
+                        <div class="small text-muted">{{ fis.sevk_yeri_fis_no }}</div>
+                    </td>
+                    <td class="text-nowrap">{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
+                    <td>
+                        {% if fis.cari_kodu %}
+                        <a href="{{ url_for('kartlar.kart_detay', firma_kodu=fis.cari_kodu) }}" class="text-dark text-decoration-none fw-medium">{{ fis.guncel_sevk_eden_cari }}</a>
+                        <div class="small text-muted">{{ fis.cari_kodu }}</div>
+                        {% else %}
+                        {{ fis.guncel_sevk_eden_cari }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ fis.guncel_sevk_yeri_fabrika }}
+                        {% if fis.fabrika_kodu %}<div class="small text-muted">{{ fis.fabrika_kodu }}</div>{% endif %}
+                    </td>
+                    <td class="text-nowrap">{{ fis.plaka_no }}</td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill" style="background:var(--ma-primary);">{{ fis.kalem_sayisi }}</span>
+                    </td>
+                    <td class="text-end fw-bold text-nowrap">{{ "{:,.2f}".format(fis.toplam_tutar) }} ₺</td>
+                    <td class="text-center">
+                        {% if st == 'onaylandi' %}
+                        <span class="badge bg-success-subtle text-success">{{ t('fis.status_onaylandi') }}</span>
+                        {% elif st == 'bekliyor' %}
+                        <span class="badge bg-warning-subtle text-warning">{{ t('fis.status_bekliyor') }}</span>
+                        {% elif st == 'reddedildi' %}
+                        <span class="badge bg-danger-subtle text-danger">{{ t('fis.status_reddedildi') }}</span>
+                        {% elif st == 'kismi' %}
+                        <span class="badge bg-info-subtle text-info">{{ t('fis.status_kismi') }}</span>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border">{{ t('fis.status_stok_disi') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-inline-flex gap-1">
+                            <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="btn btn-table-action btn-ma-accent" title="{{ t('fis.btn_detail') }}" aria-label="{{ t('fis.aria_detail', id=fis.id) }}">
+                                <i class="bi bi-eye-fill" aria-hidden="true"></i>
+                            </a>
+                            <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-table-action btn-ma-info-subtle" title="{{ t('common.edit') }}" aria-label="{{ t('fis.aria_edit', id=fis.id) }}">
+                                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                            </a>
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-table-action btn-ma-success-subtle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{{ t('fis.btn_download') }}" aria-label="{{ t('fis.aria_download', id=fis.id) }}">
+                                    <i class="bi bi-download" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                    <li>
+                                        <button type="button" class="dropdown-item js-fis-excel" data-url="{{ url_for('fis.tek_fis_excel', fis_id=fis.id) }}">
+                                            <i class="bi bi-file-earmark-excel-fill me-2 text-success" aria-hidden="true"></i>{{ t('fis.download_excel') }}
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" class="dropdown-item js-fis-pdf" data-url="{{ url_for('fis.tek_fis_pdf', fis_id=fis.id) }}" data-filename="{{ fis.doc_no }}">
+                                            <i class="bi bi-filetype-pdf me-2 text-danger" aria-hidden="true"></i>{{ t('fis.download_pdf') }}
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                            {% if arsiv_modu %}
+                            <form method="POST" action="{{ url_for('fis.fis_geri_yukle', fis_id=fis.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-table-action btn-ma-success-subtle" title="{{ t('fis.btn_restore') }}" aria-label="{{ t('fis.aria_restore', id=fis.id) }}">
+                                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                            <button type="button" class="btn btn-table-action btn-ma-danger"
+                                    data-bs-toggle="modal" data-bs-target="#silModal"
+                                    data-arsiv-url="{{ url_for('fis.fis_arsivle', fis_id=fis.id) }}"
+                                    data-sil-url="{{ url_for('fis.fis_sil', fis_id=fis.id) }}"
+                                    data-fis-id="{{ fis.doc_no }}"
+                                    title="{{ t('fis.btn_archive_or_delete_title') }}"
+                                    aria-label="{{ t('fis.aria_archive_or_delete', id=fis.id) }}">
+                                <i class="bi bi-trash3-fill" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pagination.pages > 1 %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-top bg-light">
+        <div class="small text-muted">
+            {{ t('fis.pagination_summary', total=pagination.total, page=pagination.page, pages=pagination.pages) }}
+        </div>
+        <nav aria-label="Pagination">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('fis.fisleri_goruntule', arsiv=1 if arsiv_modu else 0, page=pagination.prev_num, **filters) }}">{{ t('fis.prev_page') }}</a>
+                </li>
+                {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('fis.fisleri_goruntule', arsiv=1 if arsiv_modu else 0, page=p, **filters) }}">{{ p }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('fis.fisleri_goruntule', arsiv=1 if arsiv_modu else 0, page=pagination.next_num, **filters) }}">{{ t('fis.next_page') }}</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
 {% else %}
-<div class="text-center py-5">
-    <div class="display-4 text-muted mb-3"><i class="bi bi-inbox" aria-hidden="true"></i></div>
-    <h2 class="h4 text-muted">
-        {% if arsiv_modu %}{{ t('fis.empty_archived_title') }}{% else %}{{ t('fis.empty_active_title') }}{% endif %}
-    </h2>
-    <p class="text-muted">
-        {% if arsiv_modu %}{{ t('fis.empty_archived_desc') }}{% else %}{{ t('fis.empty_active_desc') }}{% endif %}
-    </p>
+<div class="empty-state erp-panel">
+    <i class="bi bi-inbox d-block mb-2" aria-hidden="true"></i>
+    <p>{% if arsiv_modu %}{{ t('fis.empty_archived_title') }}{% else %}{{ t('fis.empty_active_title') }}{% endif %}</p>
     {% if not arsiv_modu %}
-    <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-ma-primary btn-lg mt-2">
-        <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> {{ t('home.card_new_fis_title') }}
+    <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-ma-primary mt-2">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> {{ t('home.create_first_fis') }}
     </a>
     {% endif %}
 </div>
 {% endif %}
 
+<!-- Arsivle / Kalici Sil Modali -->
 <div class="modal fade" id="silModal" tabindex="-1" aria-labelledby="silModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:16px; border:none; overflow:hidden;">
             <div class="modal-header" style="background:var(--ma-danger); color:#fff; border:none;">
-                <h3 class="modal-title h5 fw-bold" id="silModalLabel">
+                <h3 class="modal-title h5" id="silModalLabel">
                     <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>{{ t('fis.delete_modal_title') }}
                 </h3>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
             </div>
-            <div class="modal-body py-4 text-center">
-                <p class="mb-2 fs-6">
-                    <strong id="silModalFisNo"></strong> {{ t('fis.delete_modal_prompt_prefix') }}
-                </p>
+            <div class="modal-body text-center py-4">
+                <p class="mb-2 fs-5"><strong id="silModalFisNo"></strong> {{ t('fis.delete_modal_prompt_prefix') }}</p>
                 <p class="text-muted small mb-0">
                     <strong>{{ t('fis.delete_modal_archive_label') }}</strong> {{ t('fis.delete_modal_archive_desc') }}<br>
                     <strong>{{ t('fis.delete_modal_perm_label') }}</strong> {{ t('fis.delete_modal_perm_desc') }}
                 </p>
             </div>
-            <div class="modal-footer border-0 justify-content-center flex-wrap gap-2 pb-4">
-                <button type="button" class="btn btn-ma-outline px-3" data-bs-dismiss="modal">{{ t('common.give_up') }}</button>
+            <div class="modal-footer justify-content-center flex-wrap gap-2">
+                <button type="button" class="btn btn-ma-outline" data-bs-dismiss="modal">{{ t('common.give_up') }}</button>
                 {% if not arsiv_modu %}
-                <form id="arsivForm" method="POST" action="#" class="d-inline">
+                <form id="arsivForm" method="POST" style="display:inline;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-secondary px-3">
-                        <i class="bi bi-archive-fill me-1" aria-hidden="true"></i>{{ t('fis.btn_archive') }}
+                    <button type="submit" class="btn btn-secondary">
+                        <i class="bi bi-archive-fill me-1" aria-hidden="true"></i> {{ t('fis.btn_archive') }}
                     </button>
                 </form>
                 {% endif %}
-                <form id="silForm" method="POST" action="#" class="d-inline">
+                <form id="silForm" method="POST" style="display:inline;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-ma-danger px-3">
-                        <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i>{{ t('fis.btn_perm_delete') }}
+                    <button type="submit" class="btn btn-ma-danger">
+                        <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i> {{ t('fis.btn_perm_delete') }}
                     </button>
                 </form>
             </div>
@@ -286,163 +264,94 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
 <script>
-    document.getElementById('silModal').addEventListener('show.bs.modal', function (e) {
-        const btn = e.relatedTarget;
-        const fisId = btn.dataset.fisId;
-        const arsivForm = document.getElementById('arsivForm');
-        if (arsivForm) arsivForm.action = btn.dataset.arsivUrl;
-        document.getElementById('silForm').action = btn.dataset.silUrl;
-        document.getElementById('silModalFisNo').textContent = '#' + fisId;
-    });
+document.getElementById('silModal').addEventListener('show.bs.modal', function (e) {
+    const btn = e.relatedTarget;
+    const arsivForm = document.getElementById('arsivForm');
+    if (arsivForm) arsivForm.action = btn.dataset.arsivUrl;
+    document.getElementById('silForm').action = btn.dataset.silUrl;
+    document.getElementById('silModalFisNo').textContent = btn.dataset.fisId;
+});
 
-    let currentSort = { index: -1, dir: 'desc' };
-
-    function sortTable(n) {
-        const table = document.querySelector(".table-ma");
-        if (!table) return;
-        const tbody = table.querySelector("tbody");
-        const rows = Array.from(tbody.querySelectorAll("tr"));
-
-        let dir = 'asc';
-        if (currentSort.index === n && currentSort.dir === 'asc') dir = 'desc';
-        currentSort = { index: n, dir: dir };
-
-        const locale = window.CURRENT_LANG || 'tr';
-        rows.sort((a, b) => {
-            const x = a.getElementsByTagName("TD")[n].textContent.trim();
-            const y = b.getElementsByTagName("TD")[n].textContent.trim();
-            const idA = parseInt(a.getElementsByTagName("TD")[0].textContent.trim(), 10);
-            const idB = parseInt(b.getElementsByTagName("TD")[0].textContent.trim(), 10);
-
-            let comparison = 0;
-            if (n === 1) {
-                comparison = new Date(x.split('.').reverse().join('-')) - new Date(y.split('.').reverse().join('-'));
-            } else {
-                comparison = x.localeCompare(y, locale);
-            }
-            if (comparison === 0) return idB - idA;
-            return dir === 'asc' ? comparison : -comparison;
-        });
-
-        rows.forEach(row => tbody.appendChild(row));
+document.addEventListener("click", async function (e) {
+    const pdfBtn = e.target.closest(".js-fis-pdf");
+    if (pdfBtn) {
+        e.preventDefault();
+        const originalHtml = pdfBtn.innerHTML;
+        pdfBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${window.t('js.preparing')}`;
+        pdfBtn.disabled = true;
+        try {
+            const response = await fetch(pdfBtn.dataset.url);
+            if (!response.ok) throw new Error(window.t('js.server_error'));
+            const html = await response.text();
+            const container = document.getElementById('pdf-render-area');
+            container.innerHTML = html;
+            const element = container.querySelector('#fis-pdf-container') || container;
+            await html2pdf().set({
+                margin: 0.5,
+                filename: (pdfBtn.dataset.filename || 'Fis') + '.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 3 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            }).from(element).save();
+            container.innerHTML = '';
+        } catch (err) {
+            alert(window.t('js.pdf_download_error'));
+        } finally {
+            pdfBtn.innerHTML = originalHtml;
+            pdfBtn.disabled = false;
+        }
+        return;
     }
 
-    function sortMobileCards() {
-        const container = document.getElementById("mobileCardsContainer");
-        if (!container) return;
-        const cards = Array.from(container.querySelectorAll(".fis-card-mobile"));
-        const [criteria, dir] = document.getElementById("mobileSortSelect").value.split("_");
-        const locale = window.CURRENT_LANG || 'tr';
-
-        cards.sort((a, b) => {
-            let comparison = 0;
-            const idA = parseInt(a.querySelector(".badge").textContent.replace("#", ""), 10);
-            const idB = parseInt(b.querySelector(".badge").textContent.replace("#", ""), 10);
-
-            if (criteria === "tarih") {
-                const dateTextA = a.querySelector(".bi-calendar3").parentElement.textContent.trim();
-                const dateTextB = b.querySelector(".bi-calendar3").parentElement.textContent.trim();
-                comparison = new Date(dateTextA.split('.').reverse().join('-')) - new Date(dateTextB.split('.').reverse().join('-'));
-            } else if (criteria === "cari") {
-                comparison = a.querySelector("h2").textContent.trim().localeCompare(b.querySelector("h2").textContent.trim(), locale);
-            } else if (criteria === "fabrika") {
-                comparison = a.querySelector(".bi-building + span").textContent.trim().localeCompare(b.querySelector(".bi-building + span").textContent.trim(), locale);
-            }
-            if (comparison === 0) return idB - idA;
-            return dir === "asc" ? comparison : -comparison;
-        });
-
-        cards.forEach(card => container.appendChild(card));
+    const excelBtn = e.target.closest(".js-fis-excel");
+    if (excelBtn) {
+        e.preventDefault();
+        const originalHtml = excelBtn.innerHTML;
+        excelBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${window.t('js.preparing')}`;
+        excelBtn.disabled = true;
+        try {
+            const response = await fetch(excelBtn.dataset.url);
+            if (!response.ok) throw new Error(window.t('js.server_error'));
+            const result = await response.json();
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet(window.t('excel.sheet_fis_detail'));
+            worksheet.columns = [
+                { header: window.t('excel.col_fis_no'), key: "Fiş No", width: 18 },
+                { header: window.t('excel.col_date'), key: "Tarih", width: 14 },
+                { header: window.t('excel.col_cari'), key: "Sevk Eden Cari", width: 28 },
+                { header: window.t('excel.col_fabrika'), key: "Fabrika", width: 28 },
+                { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No", width: 18 },
+                { header: window.t('excel.col_plate'), key: "Plaka No", width: 14 },
+                { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi", width: 20 },
+                { header: window.t('excel.col_diameter'), key: "Çap", width: 12 },
+                { header: window.t('excel.col_quantity'), key: "Miktar", width: 12 },
+                { header: window.t('excel.col_unit'), key: "Birim", width: 10 },
+                { header: window.t('excel.col_unit_price'), key: "Birim Fiyat", width: 14 },
+                { header: window.t('excel.col_total_amount'), key: "Toplam Tutar", width: 15 }
+            ];
+            worksheet.addRows(result.data || []);
+            worksheet.getRow(1).eachCell((cell) => {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
+                cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+                cell.alignment = { horizontal: 'center' };
+            });
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = result.filename || "Fis.xlsx";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(downloadUrl);
+        } catch (err) {
+            alert(window.t('js.excel_download_error'));
+        } finally {
+            excelBtn.innerHTML = originalHtml;
+            excelBtn.disabled = false;
+        }
     }
-
-    document.addEventListener("click", async function (e) {
-        const pdfBtn = e.target.closest(".js-fis-pdf");
-        if (pdfBtn) {
-            e.preventDefault();
-            const originalHtml = pdfBtn.innerHTML;
-            pdfBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
-            pdfBtn.disabled = true;
-            try {
-                const response = await fetch(pdfBtn.dataset.url);
-                if (!response.ok) throw new Error(window.t('js.server_error'));
-                const html = await response.text();
-                const container = document.getElementById('pdf-render-area');
-                container.innerHTML = html;
-                const element = container.querySelector('#fis-pdf-container') || container;
-                await html2pdf().set({
-                    margin: 0.5,
-                    filename: (pdfBtn.dataset.filename || 'Fis') + '.pdf',
-                    image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: { scale: 3 },
-                    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
-                }).from(element).save();
-                container.innerHTML = '';
-            } catch (err) {
-                alert(window.t('js.pdf_download_error'));
-            } finally {
-                pdfBtn.innerHTML = originalHtml;
-                pdfBtn.disabled = false;
-            }
-            return;
-        }
-
-        const excelBtn = e.target.closest(".js-fis-excel");
-        if (excelBtn) {
-            e.preventDefault();
-            const originalHtml = excelBtn.innerHTML;
-            excelBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
-            excelBtn.disabled = true;
-            try {
-                const response = await fetch(excelBtn.dataset.url);
-                if (!response.ok) throw new Error(window.t('js.server_error'));
-                const result = await response.json();
-                const workbook = new ExcelJS.Workbook();
-                const worksheet = workbook.addWorksheet(window.t('excel.sheet_fis_detail'));
-                worksheet.columns = [
-                    { header: window.t('excel.col_fis_no'), key: "Fiş No", width: 10 },
-                    { header: window.t('excel.col_date'), key: "Tarih", width: 15 },
-                    { header: window.t('excel.col_cari'), key: "Sevk Eden Cari", width: 30 },
-                    { header: window.t('excel.col_fabrika'), key: "Fabrika", width: 30 },
-                    { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No", width: 20 },
-                    { header: window.t('excel.col_plate'), key: "Plaka No", width: 15 },
-                    { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi", width: 20 },
-                    { header: window.t('excel.col_diameter'), key: "Çap", width: 10 },
-                    { header: window.t('excel.col_quantity'), key: "Miktar", width: 12 },
-                    { header: window.t('excel.col_unit'), key: "Birim", width: 10 },
-                    { header: window.t('excel.col_unit_price'), key: "Birim Fiyat", width: 15 },
-                    { header: window.t('excel.col_total_amount'), key: "Toplam Tutar", width: 15 }
-                ];
-                worksheet.addRows(result.data || []);
-                worksheet.getRow(1).eachCell((cell) => {
-                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
-                    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                    cell.alignment = { horizontal: 'center' };
-                });
-                worksheet.eachRow((row, rowNumber) => {
-                    if (rowNumber > 1) {
-                        row.eachCell((cell) => {
-                            cell.alignment = { horizontal: 'center' };
-                            if (typeof cell.value === 'number') cell.numFmt = '#,##0.00';
-                        });
-                    }
-                });
-                const buffer = await workbook.xlsx.writeBuffer();
-                const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-                const downloadUrl = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = downloadUrl;
-                a.download = result.filename || "Fis.xlsx";
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(downloadUrl);
-            } catch (err) {
-                alert(window.t('js.excel_download_error'));
-            } finally {
-                excelBtn.innerHTML = originalHtml;
-                excelBtn.disabled = false;
-            }
-        }
-    });
+});
 </script>
 {% endblock %}

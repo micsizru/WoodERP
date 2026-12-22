@@ -1,0 +1,472 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ t('sistem.title') }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="h2"><i class="bi bi-sliders2-vertical me-2" aria-hidden="true"></i>{{ t('sistem.header') }}</h1>
+    <p class="text-muted small mb-0 mt-1">{{ t('sistem.subtitle') }}</p>
+</div>
+
+<ul class="nav nav-tabs mb-4" id="sistemTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if active_tab == 'audit' %}active{% endif %}" href="{{ url_for('sistem.sistem', tab='audit') }}">
+            <i class="bi bi-clock-history me-1" aria-hidden="true"></i>{{ t('sistem.tab_audit') }}
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if active_tab == 'anaveri' %}active{% endif %}" href="{{ url_for('sistem.sistem', tab='anaveri') }}">
+            <i class="bi bi-tags-fill me-1" aria-hidden="true"></i>{{ t('sistem.tab_anaveri') }}
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if active_tab == 'seriler' %}active{% endif %}" href="{{ url_for('sistem.sistem', tab='seriler') }}">
+            <i class="bi bi-123 me-1" aria-hidden="true"></i>{{ t('sistem.tab_seriler') }}
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link {% if active_tab == 'yedek' %}active{% endif %}" href="{{ url_for('sistem.sistem', tab='yedek') }}">
+            <i class="bi bi-shield-check me-1" aria-hidden="true"></i>{{ t('sistem.tab_yedek') }}
+        </a>
+    </li>
+</ul>
+
+{% if active_tab == 'audit' %}
+<form method="GET" action="{{ url_for('sistem.sistem') }}" class="erp-panel p-3 mb-3 erp-filter-row">
+    <input type="hidden" name="tab" value="audit">
+    <div class="d-flex justify-content-end mb-2">
+        <button type="button" class="erp-help-btn small" data-bs-toggle="popover" data-bs-title="{{ t('sistem.tab_audit') }}" data-bs-content="{{ t('help.audit') }}" aria-label="{{ t('sistem.tab_audit') }}">
+            <i class="bi bi-question-circle me-1" aria-hidden="true"></i><span>{{ t('sistem.tab_audit') }}</span>
+        </button>
+    </div>
+    <div class="row g-2">
+        <div class="col-12 col-md-5">
+            <input type="search" name="q" value="{{ audit_filters.q }}" class="form-control form-control-sm" placeholder="{{ t('sistem.audit_search_placeholder') }}">
+        </div>
+        <div class="col-6 col-md-3">
+            <select name="module" class="form-select form-select-sm">
+                <option value="">{{ t('sistem.filter_all_modules') }}</option>
+                {% for m in ['fis', 'partner', 'stock', 'master_data', 'system'] %}
+                <option value="{{ m }}" {% if audit_filters.module == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <select name="action" class="form-select form-select-sm">
+                <option value="">{{ t('sistem.filter_all_actions') }}</option>
+                {% for a in ['create', 'update', 'archive', 'restore', 'delete', 'approve', 'reject', 'backup', 'restore_db'] %}
+                <option value="{{ a }}" {% if audit_filters.action == a %}selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-ma-primary btn-sm flex-grow-1">{{ t('fis.filter_btn') }}</button>
+            <a href="{{ url_for('sistem.sistem', tab='audit') }}" class="btn btn-light border btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+        </div>
+    </div>
+</form>
+
+<div class="erp-panel">
+    {% if audit_page.items %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">{{ t('sistem.col_time') }}</th>
+                    <th>{{ t('sistem.col_actor') }}</th>
+                    <th>{{ t('sistem.col_module') }}</th>
+                    <th>{{ t('sistem.col_action') }}</th>
+                    <th>{{ t('sistem.col_entity') }}</th>
+                    <th>{{ t('sistem.col_summary') }}</th>
+                    <th class="text-center pe-3">{{ t('sistem.col_detail') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in audit_page.items %}
+                <tr>
+                    <td class="ps-3 text-nowrap">{{ log.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                    <td><span class="badge bg-success-subtle text-success">{{ log.actor }}</span></td>
+                    <td><span class="badge bg-light text-dark border">{{ log.module }}</span></td>
+                    <td><span class="badge bg-secondary-subtle text-dark">{{ log.action }}</span></td>
+                    <td><span class="erp-doc-pill">{{ log.entity_id }}</span></td>
+                    <td>{{ log.summary }}</td>
+                    <td class="text-center pe-3">
+                        {% if log.changes_json %}
+                        <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#diff-{{ log.id }}">
+                            <i class="bi bi-braces" aria-hidden="true"></i>
+                        </button>
+                        {% else %}-{% endif %}
+                    </td>
+                </tr>
+                {% if log.changes_json %}
+                <tr class="collapse" id="diff-{{ log.id }}">
+                    <td colspan="7" class="bg-light p-3">
+                        <pre class="erp-diff-pre">{{ log.changes_json }}</pre>
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if audit_page.pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center p-3 border-top bg-light small">
+        <span class="text-muted">{{ t('fis.pagination_summary', total=audit_page.total, page=audit_page.page, pages=audit_page.pages) }}</span>
+        <div class="btn-group btn-group-sm">
+            {% if audit_page.has_prev %}<a class="btn btn-light border" href="{{ url_for('sistem.sistem', tab='audit', page=audit_page.prev_num, **audit_filters) }}">{{ t('fis.prev_page') }}</a>{% endif %}
+            {% if audit_page.has_next %}<a class="btn btn-light border" href="{{ url_for('sistem.sistem', tab='audit', page=audit_page.next_num, **audit_filters) }}">{{ t('fis.next_page') }}</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="p-4 text-center text-muted">{{ t('sistem.no_audit') }}</div>
+    {% endif %}
+</div>
+
+{% elif active_tab == 'anaveri' %}
+<div class="erp-panel mb-4">
+    <div class="erp-panel-header">
+        <h2 class="d-inline-flex align-items-center gap-2">
+            <span><i class="bi bi-tree-fill text-success me-2" aria-hidden="true"></i>{{ t('sistem.products_title') }}</span>
+            <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('sistem.products_title') }}" data-bs-content="{{ t('help.master_data') }}" aria-label="{{ t('sistem.products_title') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+        </h2>
+        <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newProductModal">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ t('sistem.add_product_btn') }}
+        </button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">{{ t('sistem.col_code') }}</th>
+                    <th>{{ t('sistem.product_name') }}</th>
+                    <th>{{ t('sistem.category') }}</th>
+                    <th>{{ t('sistem.default_unit') }}</th>
+                    <th class="text-end">{{ t('sistem.default_price') }}</th>
+                    <th class="text-end">{{ t('sistem.min_stock') }}</th>
+                    <th class="text-center">{{ t('sistem.col_status') }}</th>
+                    <th class="text-end pe-3">{{ t('common.actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                {% set p_label = t_domain('wood', p.name) %}
+                <tr class="{% if not p.is_active %}table-light text-muted{% endif %}">
+                    <td class="ps-3"><span class="erp-doc-pill">{{ p.code }}</span></td>
+                    <td class="fw-semibold">{{ p_label }}{% if p_label != p.name %} <small class="text-muted">({{ p.name }})</small>{% endif %}</td>
+                    <td>{{ p.category }}</td>
+                    <td>{{ t_domain('unit', p.default_unit) }}</td>
+                    <td class="text-end">{% if p.default_price is not none %}{{ "{:,.2f}".format(p.default_price) }} ₺{% else %}-{% endif %}</td>
+                    <td class="text-end">{{ "{:,.2f}".format(p.min_stock_level) }}</td>
+                    <td class="text-center">
+                        {% if p.is_active %}<span class="badge bg-success-subtle text-success">{{ t('sistem.status_active') }}</span>
+                        {% else %}<span class="badge bg-secondary">{{ t('sistem.status_passive') }}</span>{% endif %}
+                    </td>
+                    <td class="text-end pe-3 text-nowrap">
+                        <button type="button" class="btn btn-sm btn-light border"
+                                data-bs-toggle="modal" data-bs-target="#editProductModal"
+                                data-id="{{ p.id }}" data-name="{{ p.name }}" data-cat="{{ p.category }}"
+                                data-unit="{{ p.default_unit }}" data-price="{{ p.default_price or '' }}"
+                                data-min="{{ p.min_stock_level }}" data-desc="{{ p.description or '' }}">
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('sistem.urun_durum', product_id=p.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm {% if p.is_active %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">
+                                {{ t('sistem.btn_deactivate') if p.is_active else t('sistem.btn_activate') }}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3">
+    {% for group, title, options in [('cap', t('sistem.cap_options_title'), cap_options), ('birim', t('sistem.unit_options_title'), birim_options)] %}
+    <div class="col-12 col-md-6">
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header"><h3>{{ title }}</h3></div>
+            <div class="p-3">
+                <form method="POST" action="{{ url_for('sistem.secenek_ekle', group_type=group) }}" class="input-group input-group-sm mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="name" class="form-control" placeholder="{{ t('sistem.add_option_placeholder') }}" required>
+                    <button type="submit" class="btn btn-ma-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                </form>
+                <div class="list-group list-group-flush small">
+                    {% for o in options %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span class="{% if not o.is_active %}text-decoration-line-through text-muted{% endif %}">{{ o.name }}</span>
+                        <form method="POST" action="{{ url_for('sistem.secenek_durum', option_id=o.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm {% if o.is_active %}btn-outline-secondary{% else %}btn-outline-success{% endif %} py-0 px-2">
+                                {{ t('sistem.btn_deactivate') if o.is_active else t('sistem.btn_activate') }}
+                            </button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Urun Ekleme Modali -->
+<div class="modal fade" id="newProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form method="POST" action="{{ url_for('sistem.urun_ekle') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header bg-ma-primary text-white border-0">
+                    <h3 class="modal-title h5 fw-bold">{{ t('sistem.add_product_btn') }}</h3>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">{{ t('sistem.product_name') }}</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.category') }}</label>
+                            <select name="category" class="form-select">
+                                {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.default_unit') }}</label>
+                            <select name="default_unit" class="form-select">
+                                {% for u in active_units %}<option value="{{ u }}">{{ t_domain('unit', u) }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.default_price') }}</label>
+                            <input type="number" name="default_price" step="0.01" min="0" class="form-control">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.min_stock') }}</label>
+                            <input type="number" name="min_stock_level" step="0.01" min="0" value="0" class="form-control">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold small">{{ t('sistem.description') }}</label>
+                        <input type="text" name="description" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+                    <button type="submit" class="btn btn-ma-primary">{{ t('common.save') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Urun Duzenleme Modali -->
+<div class="modal fade" id="editProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form id="editProductForm" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header bg-ma-accent text-white border-0">
+                    <h3 class="modal-title h5 fw-bold">{{ t('common.edit') }}</h3>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">{{ t('sistem.product_name') }}</label>
+                        <input type="text" name="name" id="ep_name" class="form-control" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.category') }}</label>
+                            <select name="category" id="ep_cat" class="form-select">
+                                {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.default_unit') }}</label>
+                            <select name="default_unit" id="ep_unit" class="form-select">
+                                {% for u in active_units %}<option value="{{ u }}">{{ t_domain('unit', u) }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.default_price') }}</label>
+                            <input type="number" name="default_price" id="ep_price" step="0.01" min="0" class="form-control">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label fw-bold small">{{ t('sistem.min_stock') }}</label>
+                            <input type="number" name="min_stock_level" id="ep_min" step="0.01" min="0" class="form-control">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-bold small">{{ t('sistem.description') }}</label>
+                        <input type="text" name="description" id="ep_desc" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 p-4 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+                    <button type="submit" class="btn btn-ma-accent">{{ t('common.save_changes') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% elif active_tab == 'seriler' %}
+<div class="erp-panel">
+    <div class="erp-panel-header">
+        <div>
+            <h2 class="d-inline-flex align-items-center gap-2">
+                <span><i class="bi bi-123 text-success me-2" aria-hidden="true"></i>{{ t('sistem.sequences_title') }}</span>
+                <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('sistem.sequences_title') }}" data-bs-content="{{ t('help.sequences') }}" aria-label="{{ t('sistem.sequences_title') }}"><i class="bi bi-question-circle-fill" aria-hidden="true"></i></button>
+            </h2>
+            <p class="small text-muted mb-0 mt-1">{{ t('sistem.sequences_desc') }}</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">{{ t('sistem.col_series_key') }}</th>
+                    <th>{{ t('sistem.col_prefix') }}</th>
+                    <th class="text-end">{{ t('sistem.col_last_num') }}</th>
+                    <th>{{ t('sistem.col_next_preview') }}</th>
+                    <th>{{ t('sistem.col_desc') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sequences %}
+                <tr>
+                    <td class="ps-3 fw-bold">{{ s.series_key }}</td>
+                    <td><span class="erp-doc-pill">{{ s.prefix }}</span></td>
+                    <td class="text-end fw-bold">{{ s.last_number }}</td>
+                    <td><span class="badge bg-success-subtle text-success">{{ s.preview_next() }}</span></td>
+                    <td class="text-muted">{{ s.description or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif active_tab == 'yedek' %}
+<div class="row g-3 mb-4 align-items-start">
+    <div class="col-12 col-lg-5">
+        <div class="erp-panel p-3">
+            <h2 class="h6 fw-bold text-ma-dark mb-3"><i class="bi bi-heart-pulse-fill text-success me-2" aria-hidden="true"></i>{{ t('sistem.db_health_title') }}</h2>
+            <div class="d-flex flex-column gap-2 mb-3">
+                <div class="p-2 rounded-3 {% if db_health.integrity_ok %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} fw-bold small">
+                    <i class="bi {% if db_health.integrity_ok %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                    {{ t('sistem.integrity_ok') if db_health.integrity_ok else t('sistem.integrity_fail') }}
+                </div>
+                <div class="p-2 rounded-3 {% if db_health.fk_ok %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} fw-bold small">
+                    <i class="bi {% if db_health.fk_ok %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                    {{ t('sistem.fk_ok') if db_health.fk_ok else t('sistem.fk_fail') }}
+                </div>
+            </div>
+            <dl class="row small mb-3">
+                <dt class="col-6 text-muted">{{ t('sistem.journal_mode') }}</dt><dd class="col-6 fw-bold text-uppercase">{{ db_health.journal_mode }}</dd>
+                <dt class="col-6 text-muted">{{ t('sistem.db_size') }}</dt><dd class="col-6 fw-bold">{{ db_health.size_kb or 0 }} KB</dd>
+            </dl>
+            <h3 class="h6 fw-bold text-muted mb-2">{{ t('sistem.table_counts_title') }}</h3>
+            <div class="row g-1 small">
+                {% for tbl, cnt in db_health.row_counts.items() %}
+                <div class="col-6">
+                    <div class="d-flex justify-content-between bg-light rounded px-2 py-1">
+                        <span class="text-truncate">{{ tbl }}</span>
+                        <strong>{{ cnt }}</strong>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7 d-flex flex-column gap-3">
+        <div class="erp-panel p-3">
+            <h2 class="h6 fw-bold text-ma-dark d-inline-flex align-items-center gap-2">
+                <span><i class="bi bi-database-down text-success me-2" aria-hidden="true"></i>{{ t('sistem.backup_sqlite_title') }}</span>
+                <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('sistem.backup_sqlite_title') }}" data-bs-content="{{ t('help.backup') }}" aria-label="{{ t('sistem.backup_sqlite_title') }}"><i class="bi bi-question-circle-fill" aria-hidden="true"></i></button>
+            </h2>
+            <p class="small text-muted mb-3">{{ t('sistem.backup_sqlite_desc') }}</p>
+            <a href="{{ url_for('sistem.yedek_indir') }}" class="btn btn-ma-primary btn-sm px-4">
+                <i class="bi bi-download me-1" aria-hidden="true"></i>{{ t('sistem.backup_sqlite_btn') }}
+            </a>
+        </div>
+
+        <div class="erp-panel p-3">
+            <h2 class="h6 fw-bold text-ma-dark"><i class="bi bi-filetype-json text-primary me-2" aria-hidden="true"></i>{{ t('sistem.backup_json_title') }}</h2>
+            <p class="small text-muted mb-3">{{ t('sistem.backup_json_desc') }}</p>
+            <a href="{{ url_for('sistem.yedek_json') }}" class="btn btn-outline-primary btn-sm px-4">
+                <i class="bi bi-file-earmark-code me-1" aria-hidden="true"></i>{{ t('sistem.backup_json_btn') }}
+            </a>
+        </div>
+
+        <div class="erp-panel p-3 border-warning">
+            <h2 class="h6 fw-bold text-ma-dark"><i class="bi bi-database-up text-warning me-2" aria-hidden="true"></i>{{ t('sistem.restore_title') }}</h2>
+            <p class="small text-muted mb-3">{{ t('sistem.restore_desc') }}</p>
+            <form method="POST" action="{{ url_for('sistem.yedek_yukle') }}" enctype="multipart/form-data"
+                  class="d-flex flex-wrap gap-2 js-restore-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="file" name="backup_file" accept=".db" class="form-control form-control-sm flex-grow-1" style="max-width:340px;" required>
+                <button type="submit" class="btn btn-warning btn-sm fw-bold px-3">
+                    <i class="bi bi-shield-check me-1" aria-hidden="true"></i>{{ t('sistem.restore_btn') }}
+                </button>
+            </form>
+        </div>
+
+        <div class="erp-panel p-3">
+            <h3 class="h6 fw-bold text-muted mb-2">{{ t('sistem.saved_backups_title') }}</h3>
+            {% if db_health.saved_backups %}
+            <ul class="list-group list-group-flush small">
+                {% for b in db_health.saved_backups %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="font-monospace">{{ b.filename }}</span>
+                    <span class="text-muted">{{ b.size_kb }} KB</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="small text-muted">{{ t('sistem.no_saved_backups') }}</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("editProductModal")?.addEventListener("show.bs.modal", function (e) {
+    const btn = e.relatedTarget;
+    document.getElementById("editProductForm").action = `/sistem/urun_duzenle/${btn.dataset.id}`;
+    document.getElementById("ep_name").value = btn.dataset.name || "";
+    document.getElementById("ep_cat").value = btn.dataset.cat || "";
+    document.getElementById("ep_unit").value = btn.dataset.unit || "";
+    document.getElementById("ep_price").value = btn.dataset.price || "";
+    document.getElementById("ep_min").value = btn.dataset.min || "0";
+    document.getElementById("ep_desc").value = btn.dataset.desc || "";
+});
+
+document.querySelector(".js-restore-form")?.addEventListener("submit", function (e) {
+    const form = this;
+    if (form.dataset.confirmed === "1") return;
+    e.preventDefault();
+    globalConfirm(
+        "{{ t('sistem.restore_confirm_title') }}",
+        "{{ t('sistem.restore_confirm_msg') }}",
+        function () {
+            form.dataset.confirmed = "1";
+            form.submit();
+        }
+    );
+});
+</script>
+{% endblock %}

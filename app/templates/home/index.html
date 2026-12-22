@@ -2,93 +2,307 @@
 {% block title %}{{ t('home.title') }}{% endblock %}
 
 {% block content %}
-<div class="page-header text-center mb-4">
-    <h1 class="h2 fw-bold"><i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>{{ t('home.header') }}</h1>
-    <div style="width: 80px; height: 4px; background: var(--ma-primary); margin: 12px auto; border-radius: 2px;"></div>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold text-ma-dark mb-1">
+            <i class="bi bi-grid-1x2-fill text-ma-primary me-2" aria-hidden="true"></i>{{ t('home.header') }}
+        </h1>
+        <p class="text-muted small mb-0">{{ t('dashboard.subtitle') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-ma-primary btn-sm px-3">
+            <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> {{ t('nav.new_fis') }}
+        </a>
+        <a href="{{ url_for('analiz.analiz') }}" class="btn btn-ma-outline btn-sm px-3">
+            <i class="bi bi-pie-chart-fill me-1" aria-hidden="true"></i> {{ t('dashboard.btn_analysis') }}
+        </a>
+        <a href="{{ url_for('sistem.yedek_indir') }}" class="btn btn-light border btn-sm px-3 d-inline-flex align-items-center justify-content-center">
+            <i class="bi bi-download me-1" aria-hidden="true"></i> {{ t('dashboard.btn_backup') }}
+        </a>
+    </div>
 </div>
 
-<div class="row g-4">
-    <div class="col-12 col-lg-8 order-first">
-        <h2 class="h5 fw-bold mb-3"><i class="bi bi-lightning-fill text-warning me-1" aria-hidden="true"></i>{{ t('home.quick_actions') }}</h2>
-        <div class="row g-3">
-            <div class="col-12 col-sm-6">
-                <a href="{{ url_for('fis.yeni_fis_formu') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
-                    <div class="card-body text-center p-4">
-                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-file-earmark-plus-fill" aria-hidden="true"></i></div>
-                        <div class="action-title fw-bold text-dark fs-5">{{ t('home.card_new_fis_title') }}</div>
-                        <p class="text-muted mb-0">{{ t('home.card_new_fis_desc') }}</p>
-                    </div>
-                </a>
+<!-- ─── KPI Cards Row ─── -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="erp-kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="erp-kpi-label">{{ t('dashboard.kpi_month_volume') }}</div>
+                    <div class="erp-kpi-value">{{ "{:,.2f}".format(d.bu_ay_hacim) }} ₺</div>
+                </div>
+                <span class="erp-kpi-icon bg-success-subtle text-success"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
             </div>
-            <div class="col-12 col-sm-6">
-                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
-                    <div class="card-body text-center p-4">
-                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></div>
-                        <div class="action-title fw-bold text-dark fs-5">{{ t('home.card_view_fis_title') }}</div>
-                        <p class="text-muted mb-0">{{ t('home.card_view_fis_desc') }}</p>
-                    </div>
-                </a>
+            <div class="small">
+                {% if d.hacim_delta_pct >= 0 %}
+                <span class="badge bg-success-subtle text-success fw-bold">+{{ d.hacim_delta_pct }}%</span>
+                {% else %}
+                <span class="badge bg-danger-subtle text-danger fw-bold">{{ d.hacim_delta_pct }}%</span>
+                {% endif %}
+                <span class="text-muted ms-1">{{ t('dashboard.kpi_vs_last_month') }}</span>
             </div>
-            <div class="col-12 col-sm-6">
-                <a href="{{ url_for('raporlar.raporlar') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
-                    <div class="card-body text-center p-4">
-                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i></div>
-                        <div class="action-title fw-bold text-dark fs-5">{{ t('home.card_reports_title') }}</div>
-                        <p class="text-muted mb-0">{{ t('home.card_reports_desc') }}</p>
-                    </div>
-                </a>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="erp-kpi-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="erp-kpi-label">{{ t('dashboard.kpi_month_shipments') }}</div>
+                    <div class="erp-kpi-value">{{ d.bu_ay_fis_sayisi }}</div>
+                </div>
+                <span class="erp-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-truck" aria-hidden="true"></i></span>
             </div>
-            <div class="col-12 col-sm-6">
-                <a href="{{ url_for('stoklar.stoklar') }}" class="action-card card h-100 text-decoration-none shadow-sm border-0">
-                    <div class="card-body text-center p-4">
-                        <div class="display-5 text-ma-primary mb-3"><i class="bi bi-box-seam-fill" aria-hidden="true"></i></div>
-                        <div class="action-title fw-bold text-dark fs-5">{{ t('home.card_stock_title') }}</div>
-                        <p class="text-muted mb-0">{{ t('home.card_stock_desc') }}</p>
+            <div class="small text-muted">
+                {{ t('dashboard.kpi_avg_receipt') }}: <strong>{{ "{:,.0f}".format(d.avg_fis_tutari) }} ₺</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="{{ url_for('stoklar.stoklar', tab='bekleyen') }}" class="text-decoration-none">
+            <div class="erp-kpi-card {% if d.bekleyen_onay > 0 %}border-warning{% endif %}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="erp-kpi-label">{{ t('dashboard.kpi_pending_approvals') }}</div>
+                        <div class="erp-kpi-value {% if d.bekleyen_onay > 0 %}text-warning{% endif %}">{{ d.bekleyen_onay }}</div>
                     </div>
-                </a>
+                    <span class="erp-kpi-icon {% if d.bekleyen_onay > 0 %}bg-warning-subtle text-warning{% else %}bg-light text-secondary{% endif %}">
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <div class="small text-muted">
+                    {% if d.bekleyen_onay > 0 %}{{ t('dashboard.kpi_pending_action') }}{% else %}{{ t('dashboard.kpi_all_clear') }}{% endif %}
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+        <a href="{{ url_for('analiz.analiz') }}" class="text-decoration-none">
+            <div class="erp-kpi-card {% if d.kritik_stok_sayisi > 0 %}border-danger{% endif %}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="erp-kpi-label">{{ t('dashboard.kpi_stock_alerts') }}</div>
+                        <div class="erp-kpi-value {% if d.kritik_stok_sayisi > 0 %}text-danger{% endif %}">{{ d.kritik_stok_sayisi + d.uyari_stok_sayisi }}</div>
+                    </div>
+                    <span class="erp-kpi-icon {% if d.kritik_stok_sayisi > 0 %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                        <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+                    </span>
+                </div>
+                <div class="small text-muted">
+                    {{ t('dashboard.kpi_critical_sub', crit=d.kritik_stok_sayisi, warn=d.uyari_stok_sayisi) }}
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- ─── Trend Chart + Stock Alerts ─── -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-8">
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-bar-chart-fill text-success me-2" aria-hidden="true"></i>{{ t('dashboard.trend_title') }}</h2>
+                <span class="small text-muted">{{ t('dashboard.kpi_partners_summary', cari=d.aktif_cari, fab=d.aktif_fabrika, urun=d.aktif_urun) }}</span>
+            </div>
+            <div class="p-3">
+                <div class="erp-bar-chart" role="img" aria-label="{{ t('dashboard.trend_title') }}">
+                    {% for m in d.trend %}
+                    <div class="erp-bar-col" title="{{ m.full_label }}: {{ '{:,.2f}'.format(m.volume) }} ₺ ({{ m.count }})">
+                        <span class="erp-bar-val">{% if m.volume > 0 %}{{ "{:,.0f}".format(m.volume / 1000) }}k{% else %}0{% endif %}</span>
+                        <div class="erp-bar-fill" style="height: {{ [m.bar_pct, 4] | max }}%;"></div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="erp-bar-labels">
+                    {% for m in d.trend %}
+                    <div class="erp-bar-label">
+                        <div>{{ m.label }}</div>
+                        <div class="text-muted fw-normal" style="font-size:0.68rem;">{{ t('dashboard.trend_shipments', count=m.count) }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                {% if d.bu_ay_birimler %}
+                <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center gap-2">
+                    <span class="small fw-bold text-muted me-1">{{ t('dashboard.unit_mix_title') }}:</span>
+                    {% for u in d.bu_ay_birimler %}
+                    <span class="badge bg-light text-dark border px-3 py-2">
+                        <strong>{{ "{:,.2f}".format(u.miktar) }}</strong> {{ u.label }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
 
     <div class="col-12 col-lg-4">
-        <div class="form-section h-100 p-0 overflow-hidden border-0 shadow-sm">
-            <div class="px-3 py-3 border-bottom bg-light d-flex align-items-center">
-                <i class="bi bi-clock-history text-success me-2 fs-5" aria-hidden="true"></i>
-                <h2 class="h6 fw-bold mb-0">{{ t('home.recent_fis_header') }}</h2>
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-exclamation-triangle-fill text-warning me-2" aria-hidden="true"></i>{{ t('dashboard.alerts_title') }}</h2>
+                <a href="{{ url_for('analiz.analiz') }}" class="small text-success text-decoration-none fw-semibold">{{ t('dashboard.btn_view_all') }}</a>
+            </div>
+            <div class="p-3">
+                {% if d.kritik_stoklar %}
+                    {% for s in d.kritik_stoklar %}
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <div class="min-w-0 pe-2">
+                            <div class="fw-semibold small text-truncate">{{ s.kalem_label }}</div>
+                            <div class="text-muted text-truncate" style="font-size:0.75rem;">{{ s.cari_adi }}</div>
+                        </div>
+                        <div class="text-end flex-shrink-0">
+                            <span class="badge {% if s.status == 'critical' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                {{ "{:,.1f}".format(s.miktar) }} {{ s.birim_label }}
+                            </span>
+                            {% if s.days_of_supply is not none %}
+                            <div class="text-muted" style="font-size:0.7rem;">{{ t('dashboard.days_left', days=s.days_of_supply) }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small py-2"><i class="bi bi-check-circle text-success me-1" aria-hidden="true"></i>{{ t('dashboard.no_critical_stock') }}</div>
+                {% endif %}
+
+                <h3 class="h6 fw-bold text-ma-dark mt-3 mb-2">
+                    <i class="bi bi-calendar-event me-1 text-primary" aria-hidden="true"></i>{{ t('dashboard.upcoming_deliveries') }}
+                </h3>
+                {% if d.yaklasan_teslimatlar %}
+                    {% for g in d.yaklasan_teslimatlar %}
+                    <div class="d-flex justify-content-between align-items-center py-1 small">
+                        <div class="text-truncate pe-2">
+                            <span class="fw-medium">{{ t_domain('wood', g.kalem) }}</span>
+                            <span class="text-muted">({{ g.cari_kodu }})</span>
+                        </div>
+                        <span class="flex-shrink-0">
+                            {% if g.teslim_tarihi < d.bugun %}
+                            <span class="badge bg-danger-subtle text-danger">{{ t('dashboard.overdue') }}</span>
+                            {% elif g.teslim_tarihi == d.bugun %}
+                            <span class="badge bg-warning-subtle text-warning">{{ t('dashboard.due_today') }}</span>
+                            {% else %}
+                            <span class="text-muted">{{ g.teslim_tarihi.strftime('%d.%m') }}</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small">{{ t('dashboard.no_upcoming') }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Top Products & Top Suppliers (90d) ─── -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-award-fill text-success me-2" aria-hidden="true"></i>{{ t('dashboard.top_products_title') }}</h2>
+            </div>
+            <div class="p-3">
+                {% if d.top_products %}
+                    {% for item in d.top_products %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold text-truncate pe-2">
+                                <span class="erp-abc-badge erp-abc-{{ item.abc_class }} me-1" style="width:20px;height:20px;font-size:0.7rem;">{{ item.abc_class }}</span>
+                                {{ item.label }}
+                            </span>
+                            <span class="text-nowrap fw-bold">{{ "{:,.0f}".format(item.volume) }} ₺ <span class="text-muted fw-normal">({{ item.share_pct }}%)</span></span>
+                        </div>
+                        <div class="progress" style="height:7px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.share_pct }}%;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small py-3 text-center">{{ t('dashboard.no_data_yet') }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-buildings-fill text-success me-2" aria-hidden="true"></i>{{ t('dashboard.top_partners_title') }}</h2>
+            </div>
+            <div class="p-3">
+                {% if d.top_cariler %}
+                    {% for item in d.top_cariler %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold text-truncate pe-2">
+                                <span class="erp-abc-badge erp-abc-{{ item.abc_class }} me-1" style="width:20px;height:20px;font-size:0.7rem;">{{ item.abc_class }}</span>
+                                {{ item.label }}
+                            </span>
+                            <span class="text-nowrap fw-bold">{{ "{:,.0f}".format(item.volume) }} ₺ <span class="text-muted fw-normal">({{ item.share_pct }}%)</span></span>
+                        </div>
+                        <div class="progress" style="height:7px;">
+                            <div class="progress-bar" role="progressbar" style="width: {{ item.share_pct }}%; background:#2e7d32;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small py-3 text-center">{{ t('dashboard.no_data_yet') }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Recent Shipments + Live Audit Stream ─── -->
+<div class="row g-3 align-items-start">
+    <div class="col-12 col-xl-7">
+        <div class="erp-panel">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-receipt-cutoff text-success me-2" aria-hidden="true"></i>{{ t('home.recent_fis_header') }}</h2>
+                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="small text-success text-decoration-none fw-semibold">
+                    {{ t('home.see_all') }} <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                </a>
             </div>
             {% if son_fisler %}
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0 son-fis-table align-middle" style="table-layout: fixed;">
+                <table class="table table-hover align-middle mb-0 small">
                     <thead class="table-light">
                         <tr>
-                            <th scope="col" style="width: 48px;" class="ps-3 py-2">#</th>
-                            <th scope="col" style="width: 78px;" class="py-2">{{ t('common.date') }}</th>
-                            <th scope="col" class="py-2">{{ t('home.col_cari') }}</th>
-                            <th scope="col" style="width: 54px;" class="text-end pe-3 py-2">{{ t('common.action') }}</th>
+                            <th scope="col" class="ps-3">{{ t('dashboard.col_doc_no') }}</th>
+                            <th scope="col">{{ t('common.date') }}</th>
+                            <th scope="col">{{ t('home.col_cari') }}</th>
+                            <th scope="col" class="text-end">{{ t('dashboard.col_amount') }}</th>
+                            <th scope="col" class="text-center pe-3">{{ t('dashboard.col_status') }}</th>
                         </tr>
                     </thead>
-                    <tbody class="border-top-0">
+                    <tbody>
                         {% for fis in son_fisler %}
-                        <tr class="position-relative">
-                            <td class="ps-3 text-muted small fw-semibold">#{{ fis.id }}</td>
-                            <td class="text-nowrap small">{{ fis.tarih.strftime('%d.%m.%y') }}</td>
-                            <td class="small fw-medium text-truncate" title="{{ fis.guncel_sevk_eden_cari }}">
-                                <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="stretched-link text-decoration-none text-dark" aria-label="{{ t('home.open_fis_detail_aria', id=fis.id) }}">
-                                    {{ fis.guncel_sevk_eden_cari }}
-                                </a>
+                        {% set st = fis.stok_durumu %}
+                        <tr>
+                            <td class="ps-3">
+                                <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="erp-doc-pill text-decoration-none">{{ fis.doc_no }}</a>
                             </td>
-                            <td class="text-end pe-3">
-                                <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+                            <td class="text-nowrap">{{ fis.tarih.strftime('%d.%m.%y') }}</td>
+                            <td class="text-truncate" style="max-width:135px;" title="{{ fis.guncel_sevk_eden_cari }}">{{ fis.guncel_sevk_eden_cari }}</td>
+                            <td class="text-end fw-bold text-nowrap">{{ "{:,.0f}".format(fis.toplam_tutar) }} ₺</td>
+                            <td class="text-center pe-3">
+                                {% if st == 'onaylandi' %}
+                                <span class="badge bg-success-subtle text-success">{{ t('fis.status_onaylandi') }}</span>
+                                {% elif st == 'bekliyor' %}
+                                <span class="badge bg-warning-subtle text-warning">{{ t('fis.status_bekliyor') }}</span>
+                                {% elif st == 'reddedildi' %}
+                                <span class="badge bg-danger-subtle text-danger">{{ t('fis.status_reddedildi') }}</span>
+                                {% elif st == 'kismi' %}
+                                <span class="badge bg-info-subtle text-info">{{ t('fis.status_kismi') }}</span>
+                                {% else %}
+                                <span class="badge bg-light text-secondary border">{{ t('fis.status_stok_disi') }}</span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
-            </div>
-            <div class="p-2 text-center border-top">
-                <a href="{{ url_for('fis.fisleri_goruntule') }}" class="btn btn-sm btn-link text-success text-decoration-none fw-bold py-2 px-3">
-                    {{ t('home.see_all') }} <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
-                </a>
             </div>
             {% else %}
             <div class="p-4 text-center text-muted">
@@ -96,6 +310,43 @@
                 <p class="small mb-2">{{ t('home.no_active_fis') }}</p>
                 <a href="{{ url_for('fis.yeni_fis_formu') }}" class="btn btn-sm btn-ma-primary">{{ t('home.create_first_fis') }}</a>
             </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <div class="erp-panel">
+            <div class="erp-panel-header">
+                <h2 class="d-inline-flex align-items-center gap-2">
+                    <span><i class="bi bi-clock-history text-success me-2" aria-hidden="true"></i>{{ t('dashboard.activity_title') }}</span>
+                    <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('dashboard.activity_title') }}" data-bs-content="{{ t('help.activity_feed') }}" aria-label="{{ t('dashboard.activity_title') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                </h2>
+                <a href="{{ url_for('sistem.sistem', tab='audit') }}" class="small text-success text-decoration-none fw-semibold">
+                    {{ t('dashboard.see_audit_log') }}
+                </a>
+            </div>
+            {% if d.son_aktiviteler %}
+            <ul class="erp-timeline">
+                {% for log in d.son_aktiviteler %}
+                <li class="erp-timeline-item">
+                    <span class="erp-timeline-dot
+                        {% if log.action in ('create', 'approve', 'restore') %}bg-success-subtle text-success
+                        {% elif log.action in ('delete', 'reject') %}bg-danger-subtle text-danger
+                        {% elif log.action in ('backup', 'restore_db') %}bg-primary-subtle text-primary
+                        {% else %}bg-warning-subtle text-warning{% endif %}">
+                        <i class="bi {% if log.action == 'create' %}bi-plus-lg{% elif log.action == 'update' %}bi-pencil{% elif log.action == 'approve' %}bi-check-lg{% elif log.action == 'reject' %}bi-x-lg{% elif log.action == 'delete' %}bi-trash3{% elif log.action in ('backup', 'restore_db') %}bi-shield-check{% else %}bi-archive{% endif %}" aria-hidden="true"></i>
+                    </span>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="small fw-medium text-dark">{{ log.summary }}</div>
+                        <div class="text-muted" style="font-size:0.74rem;">
+                            <span class="fw-semibold">{{ log.actor }}</span> · {{ log.created_at.strftime('%d.%m.%Y %H:%M') }} · <span class="badge bg-light text-secondary border">{{ log.module }}</span>
+                        </div>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="p-4 text-center text-muted small">{{ t('dashboard.no_activity') }}</div>
             {% endif %}
         </div>
     </div>

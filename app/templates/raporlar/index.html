@@ -3,243 +3,424 @@
 
 {% block content %}
 <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h1 class="h2"><i class="bi bi-bar-chart-line-fill me-2" aria-hidden="true"></i>{{ t('raporlar.header') }}</h1>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-ma-primary btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'excel')">
-            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.download_all_excel') }}
-        </button>
-        <button type="button" class="btn btn-ma-danger btn-sm px-3" onclick="raporHizliIndir(this, 'god_mode', 'pdf')">
-            <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.download_all_pdf') }}
-        </button>
+    <div>
+        <h1 class="h2 d-inline-flex align-items-center gap-2 mb-0">
+            <i class="bi bi-file-earmark-bar-graph-fill" aria-hidden="true"></i>
+            <span>{{ t('raporlar.header') }}</span>
+            <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-placement="bottom"
+                    data-bs-title="{{ t('raporlar.header') }}" data-bs-content="{{ t('help.reports') }}"
+                    aria-label="{{ t('raporlar.header') }}">
+                <i class="bi bi-question-circle" aria-hidden="true"></i>
+            </button>
+        </h1>
+        <p class="text-muted small mb-0 mt-1">{{ t('raporlar.subtitle') }}</p>
     </div>
 </div>
 
-<div id="raporDurum" class="alert d-none mb-4" role="status" aria-live="polite"></div>
+<div id="raporDurum" class="alert d-none mb-3" role="status" aria-live="polite"></div>
 
-<!-- ADIM 1: FİRMA FİLTRESİ -->
-<div class="form-section mb-4">
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <span class="report-step-badge">1</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step1_title') }} <span class="text-muted fw-normal small">{{ t('raporlar.optional_label') }}</span></h2>
-    </div>
-    <div class="row g-3">
-        <div class="col-12 col-md-6">
-            <label class="form-label fw-bold small" for="filter-cari">{{ t('fis.label_cari') }}</label>
-            <select class="form-select" id="filter-cari" onchange="toggleManualInput('filter-cari')">
-                <option value="">{{ t('raporlar.all_cariler') }}</option>
-                {% for c in cariler %}
-                <option value="{{ c.firma_kodu }}">{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
-                {% endfor %}
-                <option value="other">{{ t('raporlar.manual_search_option') }}</option>
-            </select>
-            <div class="mt-2" id="filter-cari-manual-container" style="display:none;">
-                <label for="filter-cari-manual" class="visually-hidden">{{ t('raporlar.manual_cari_sr') }}</label>
-                <input type="text" class="form-control form-control-sm" id="filter-cari-manual" placeholder="{{ t('raporlar.manual_cari_placeholder') }}">
-            </div>
-        </div>
-        <div class="col-12 col-md-6">
-            <label class="form-label fw-bold small" for="filter-fabrika">{{ t('fis.label_fabrika') }}</label>
-            <select class="form-select" id="filter-fabrika" onchange="toggleManualInput('filter-fabrika')">
-                <option value="">{{ t('raporlar.all_fabrikalar') }}</option>
-                {% for f in fabrikalar %}
-                <option value="{{ f.firma_kodu }}">{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
-                {% endfor %}
-                <option value="other">{{ t('raporlar.manual_search_option') }}</option>
-            </select>
-            <div class="mt-2" id="filter-fabrika-manual-container" style="display:none;">
-                <label for="filter-fabrika-manual" class="visually-hidden">{{ t('raporlar.manual_fabrika_sr') }}</label>
-                <input type="text" class="form-control form-control-sm" id="filter-fabrika-manual" placeholder="{{ t('raporlar.manual_fabrika_placeholder') }}">
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ADIM 2: HIZLI DÖNEMLER -->
-<div class="form-section mb-4">
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <span class="report-step-badge">2</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step2_title') }}</h2>
-    </div>
-    <div class="row g-2">
-        {% set hizli_filtreler = [
-            ('bugun', t('raporlar.quick_today'), 'bi-calendar-day'),
-            ('son_3_gun', t('raporlar.quick_last_3_days'), 'bi-calendar3'),
-            ('son_hafta', t('raporlar.quick_last_week'), 'bi-calendar-week'),
-            ('bu_hafta', t('raporlar.quick_this_week'), 'bi-calendar2-week'),
-            ('onceki_hafta', t('raporlar.quick_prev_week'), 'bi-calendar2-minus'),
-            ('son_ay', t('raporlar.quick_last_month'), 'bi-calendar-month'),
-            ('tumu', t('raporlar.quick_all_filtered'), 'bi-collection')
-        ] %}
-        {% for kod, etiket, ikon in hizli_filtreler %}
-        <div class="col-6 col-sm-4 col-lg-3">
-            <div class="dropdown d-grid">
-                <button class="report-quick-btn dropdown-toggle d-flex align-items-center justify-content-center gap-2"
-                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi {{ ikon }} text-ma-primary" aria-hidden="true"></i>
-                    <span>{{ etiket }}</span>
+<div class="row g-4 align-items-start">
+    <!-- ─── Left Column: Always-Visible Report Criteria Builder ─── -->
+    <div class="col-12 col-xl-8">
+        <form id="raporBuilderForm" class="erp-panel rb-builder-card">
+            <div class="erp-panel-header">
+                <h2 class="d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-sliders2 text-success" aria-hidden="true"></i>
+                    <span>{{ t('raporlar.criteria_title') }}</span>
+                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle"
+                          id="rbActiveCountBadge">{{ active_filter_count }}</span>
+                </h2>
+                <button type="button" class="btn btn-link btn-sm text-decoration-none text-danger fw-semibold p-0 {% if active_filter_count == 0 and not spec.q %}d-none{% endif %}"
+                        id="rbClearAllBtn">
+                    <i class="bi bi-x-circle me-1" aria-hidden="true"></i>{{ t('raporlar.clear_all') }}
                 </button>
-                <ul class="dropdown-menu shadow w-100 border-0 rounded-3">
-                    <li>
-                        <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'excel')">
-                            <i class="bi bi-file-earmark-excel-fill text-success me-2" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
-                        </button>
-                    </li>
-                    <li>
-                        <button type="button" class="dropdown-item py-2" onclick="raporHizliIndir(this, '{{ kod }}', 'pdf')">
-                            <i class="bi bi-filetype-pdf text-danger me-2" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
-                        </button>
-                    </li>
-                </ul>
             </div>
-        </div>
-        {% endfor %}
+
+            <div class="p-3 p-md-4">
+                <!-- 1. Period (Visible Quick Pills + Expandable Sub-selectors) -->
+                <section class="rb-section">
+                    <div class="rb-section-label">
+                        <span class="rb-step">1</span>
+                        <span>{{ t('raporlar.filter_period') }}</span>
+                    </div>
+
+                    {% set period_options = [
+                        ('tumu', t('raporlar.period_all_time')),
+                        ('bugun', t('raporlar.quick_today')),
+                        ('son_3_gun', t('raporlar.quick_last_3_days')),
+                        ('son_hafta', t('raporlar.quick_last_week')),
+                        ('bu_hafta', t('raporlar.quick_this_week')),
+                        ('onceki_hafta', t('raporlar.quick_prev_week')),
+                        ('son_ay', t('raporlar.quick_last_month')),
+                        ('ay', t('raporlar.tab_monthly')),
+                        ('hafta', t('raporlar.tab_weekly')),
+                        ('yil', t('raporlar.tab_yearly')),
+                        ('ozel', t('raporlar.tab_custom'))
+                    ] %}
+                    <input type="hidden" id="rbPeriodMode" value="{{ spec.period_ui.mode }}">
+                    <div class="rb-pill-group" role="radiogroup" aria-label="{{ t('raporlar.filter_period') }}">
+                        {% for val, label in period_options %}
+                        <button type="button"
+                                class="rb-pill {% if spec.period_ui.mode == val %}active{% endif %}"
+                                data-period-btn="{{ val }}"
+                                aria-pressed="{{ 'true' if spec.period_ui.mode == val else 'false' }}">
+                            {{ label }}
+                        </button>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Monthly subfields -->
+                    <div class="row g-2 mt-2 rb-subpane {% if spec.period_ui.mode != 'ay' %}d-none{% endif %}" data-period-pane="ay">
+                        <div class="col-5 col-sm-4 col-md-3">
+                            <label class="form-label small mb-1" for="rbAyYil">{{ t('raporlar.label_year') }}</label>
+                            <select class="form-select form-select-sm" id="rbAyYil">
+                                {% for yil in yillar %}
+                                <option value="{{ yil }}" {% if spec.period_ui.yil == (yil|string) %}selected{% endif %}>{{ yil }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-7 col-sm-5 col-md-4">
+                            <label class="form-label small mb-1" for="rbAy">{{ t('raporlar.label_month') }}</label>
+                            <select class="form-select form-select-sm" id="rbAy">
+                                {% for i in range(1, 13) %}
+                                <option value="{{ i }}" {% if spec.period_ui.ay == (i|string) %}selected{% endif %}>{{ aylar[i] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Weekly subfields -->
+                    <div class="row g-2 mt-2 rb-subpane {% if spec.period_ui.mode != 'hafta' %}d-none{% endif %}" data-period-pane="hafta">
+                        <div class="col-4 col-md-2">
+                            <label class="form-label small mb-1" for="rbHaftaYil">{{ t('raporlar.label_year') }}</label>
+                            <select class="form-select form-select-sm" id="rbHaftaYil">
+                                {% for yil in yillar %}
+                                <option value="{{ yil }}" {% if spec.period_ui.yil == (yil|string) %}selected{% endif %}>{{ yil }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-8 col-md-4">
+                            <label class="form-label small mb-1" for="rbHaftaAy">{{ t('raporlar.label_month') }}</label>
+                            <select class="form-select form-select-sm" id="rbHaftaAy">
+                                {% for i in range(1, 13) %}
+                                <option value="{{ i }}" {% if spec.period_ui.ay == (i|string) %}selected{% endif %}>{{ aylar[i] }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small mb-1" for="rbHaftaNo">{{ t('raporlar.label_week') }}</label>
+                            <select class="form-select form-select-sm" id="rbHaftaNo"></select>
+                        </div>
+                    </div>
+
+                    <!-- Yearly subfield -->
+                    <div class="row g-2 mt-2 rb-subpane {% if spec.period_ui.mode != 'yil' %}d-none{% endif %}" data-period-pane="yil">
+                        <div class="col-6 col-sm-4 col-md-3">
+                            <label class="form-label small mb-1" for="rbYil">{{ t('raporlar.label_year_select') }}</label>
+                            <select class="form-select form-select-sm" id="rbYil">
+                                {% for yil in yillar %}
+                                <option value="{{ yil }}" {% if spec.period_ui.yil == (yil|string) %}selected{% endif %}>{{ yil }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Custom date range -->
+                    <div class="row g-2 mt-2 rb-subpane {% if spec.period_ui.mode != 'ozel' %}d-none{% endif %}" data-period-pane="ozel">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small mb-1" for="rbBaslangic">{{ t('raporlar.label_start_date') }}</label>
+                            <input type="date" class="form-control form-control-sm" id="rbBaslangic"
+                                   value="{{ spec.baslangic_str or bugun }}">
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small mb-1" for="rbBitis">{{ t('raporlar.label_end_date') }}</label>
+                            <input type="date" class="form-control form-control-sm" id="rbBitis"
+                                   value="{{ spec.bitis_str or bugun }}">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Business Partners (Always-visible QS multi-select chips) -->
+                <section class="rb-section">
+                    <div class="rb-section-label">
+                        <span class="rb-step">2</span>
+                        <span>{{ t('raporlar.section_partners') }}</span>
+                        <span class="text-muted fw-normal small ms-1">{{ t('raporlar.multi_hint') }}</span>
+                    </div>
+                    <div class="row g-3">
+                        {% set cari_opts = [] %}
+                        {% for c in cariler %}
+                            {% set _ = cari_opts.append({'value': c.firma_kodu, 'label': c.firma_adi ~ ' (' ~ c.firma_kodu ~ ')'}) %}
+                        {% endfor %}
+                        <div class="col-12 col-md-6">
+                            <div class="qs-group-label">{{ t('raporlar.filter_cariler') }}</div>
+                            <div class="qs-outline-box qs-ms"
+                                 data-name="cari_kodu"
+                                 data-placeholder="{{ t('raporlar.all_cariler_short') }}"
+                                 data-search-placeholder="{{ t('raporlar.search_option') }}"
+                                 data-empty-text="{{ t('raporlar.no_option_match') }}"
+                                 data-options='{{ cari_opts | tojson }}'
+                                 data-selected='{{ spec.cari_kodlari | tojson }}'></div>
+                        </div>
+
+                        {% set fab_opts = [] %}
+                        {% for f in fabrikalar %}
+                            {% set _ = fab_opts.append({'value': f.firma_kodu, 'label': f.firma_adi ~ ' (' ~ f.firma_kodu ~ ')'}) %}
+                        {% endfor %}
+                        <div class="col-12 col-md-6">
+                            <div class="qs-group-label">{{ t('raporlar.filter_fabrikalar') }}</div>
+                            <div class="qs-outline-box qs-ms"
+                                 data-name="fabrika_kodu"
+                                 data-placeholder="{{ t('raporlar.all_fabrikalar_short') }}"
+                                 data-search-placeholder="{{ t('raporlar.search_option') }}"
+                                 data-empty-text="{{ t('raporlar.no_option_match') }}"
+                                 data-options='{{ fab_opts | tojson }}'
+                                 data-selected='{{ spec.fabrika_kodlari | tojson }}'></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Product & Specs (Always-visible QS multi-select chips) -->
+                <section class="rb-section">
+                    <div class="rb-section-label">
+                        <span class="rb-step">3</span>
+                        <span>{{ t('raporlar.section_products') }}</span>
+                        <span class="text-muted fw-normal small ms-1">{{ t('raporlar.multi_hint') }}</span>
+                    </div>
+                    <div class="row g-3">
+                        {% set urun_opts = [] %}
+                        {% for u in urunler %}
+                            {% set _ = urun_opts.append({'value': u, 'label': t_domain('wood', u)}) %}
+                        {% endfor %}
+                        <div class="col-12 col-md-5">
+                            <div class="qs-group-label">{{ t('raporlar.filter_product') }}</div>
+                            <div class="qs-outline-box qs-ms"
+                                 data-name="agac_cinsi"
+                                 data-placeholder="{{ t('common.all') }}"
+                                 data-search-placeholder="{{ t('raporlar.search_option') }}"
+                                 data-empty-text="{{ t('raporlar.no_option_match') }}"
+                                 data-options='{{ urun_opts | tojson }}'
+                                 data-selected='{{ spec.agac_cinsleri | tojson }}'></div>
+                        </div>
+
+                        {% set cap_opts = [] %}
+                        {% for c in caplar %}
+                            {% set _ = cap_opts.append({'value': c, 'label': t_domain('diameter', c)}) %}
+                        {% endfor %}
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <div class="qs-group-label">{{ t('raporlar.filter_diameter') }}</div>
+                            <div class="qs-outline-box qs-ms"
+                                 data-name="cap"
+                                 data-placeholder="{{ t('common.all') }}"
+                                 data-search-placeholder="{{ t('raporlar.search_option') }}"
+                                 data-empty-text="{{ t('raporlar.no_option_match') }}"
+                                 data-options='{{ cap_opts | tojson }}'
+                                 data-selected='{{ spec.caplar | tojson }}'></div>
+                        </div>
+
+                        {% set birim_opts = [] %}
+                        {% for b in birimler %}
+                            {% set _ = birim_opts.append({'value': b, 'label': t_domain('unit', b)}) %}
+                        {% endfor %}
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <div class="qs-group-label">{{ t('raporlar.filter_unit') }}</div>
+                            <div class="qs-outline-box qs-ms"
+                                 data-name="birim"
+                                 data-placeholder="{{ t('common.all') }}"
+                                 data-search-placeholder="{{ t('raporlar.search_option') }}"
+                                 data-empty-text="{{ t('raporlar.no_option_match') }}"
+                                 data-options='{{ birim_opts | tojson }}'
+                                 data-selected='{{ spec.birimler | tojson }}'></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Additional Criteria -->
+                <section class="rb-section rb-section-last">
+                    <div class="rb-section-label">
+                        <span class="rb-step">4</span>
+                        <span>{{ t('raporlar.section_extra') }}</span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <label class="qs-group-label" for="rbStokDurumu">{{ t('raporlar.filter_stock_status') }}</label>
+                            <select class="form-select form-select-sm rb-input" id="rbStokDurumu">
+                                <option value="" {% if not spec.stok_durumu %}selected{% endif %}>{{ t('common.all') }}</option>
+                                <option value="onaylandi" {% if spec.stok_durumu == 'onaylandi' %}selected{% endif %}>{{ t('fis.status_onaylandi') }}</option>
+                                <option value="bekliyor" {% if spec.stok_durumu == 'bekliyor' %}selected{% endif %}>{{ t('fis.status_bekliyor') }}</option>
+                                <option value="kismi" {% if spec.stok_durumu == 'kismi' %}selected{% endif %}>{{ t('fis.status_kismi') }}</option>
+                                <option value="reddedildi" {% if spec.stok_durumu == 'reddedildi' %}selected{% endif %}>{{ t('fis.status_reddedildi') }}</option>
+                                <option value="stok_disi" {% if spec.stok_durumu == 'stok_disi' %}selected{% endif %}>{{ t('fis.status_stok_disi') }}</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <div class="qs-group-label">{{ t('raporlar.label_amount_range') }}</div>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="number" step="0.01" min="0" class="form-control form-control-sm rb-input"
+                                       id="rbMinTutar" placeholder="{{ t('raporlar.min_placeholder') }}"
+                                       value="{{ spec.min_tutar if spec.min_tutar is not none else '' }}">
+                                <span class="text-muted">–</span>
+                                <input type="number" step="0.01" min="0" class="form-control form-control-sm rb-input"
+                                       id="rbMaxTutar" placeholder="{{ t('raporlar.max_placeholder') }}"
+                                       value="{{ spec.max_tutar if spec.max_tutar is not none else '' }}">
+                            </div>
+                        </div>
+
+                        <div class="col-6 col-md-2">
+                            <label class="qs-group-label" for="rbPlaka">{{ t('fis.label_plate') }}</label>
+                            <input type="text" class="form-control form-control-sm rb-input" id="rbPlaka"
+                                   placeholder="78 YN" value="{{ spec.plaka }}">
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="qs-group-label" for="rbQuery">{{ t('raporlar.search_chip') }}</label>
+                            <input type="text" class="form-control form-control-sm rb-input" id="rbQuery"
+                                   placeholder="{{ t('raporlar.doc_search_short') }}" value="{{ spec.q }}">
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </form>
+    </div>
+
+    <!-- ─── Right Column: Sticky Report Output & Export Card ─── -->
+    <div class="col-12 col-xl-4">
+        <aside class="erp-panel rb-output-card" aria-live="polite">
+            <div class="rb-output-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rb-doc-icon"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                    <div>
+                        <div class="fw-bold text-white lh-sm">{{ t('raporlar.output_card_title') }}</div>
+                        <small class="text-white-50" id="rbPeriodLabel">{{ period_label }}</small>
+                    </div>
+                </div>
+                <span class="rb-live-dot" id="rbStatusBadge">
+                    {% if agg.total_rows > 0 %}{{ t('raporlar.status_ready') }}{% else %}{{ t('raporlar.status_empty') }}{% endif %}
+                </span>
+            </div>
+
+            <div class="p-3 p-md-4">
+                <!-- Scope Summary Chips -->
+                <div class="mb-3">
+                    <div class="small text-muted fw-semibold mb-1">{{ t('raporlar.scope_summary') }}</div>
+                    <div id="rbScopeChips" class="d-flex flex-wrap gap-1">
+                        {% if chips %}
+                            {% for chip in chips %}
+                            <span class="rb-scope-chip">{{ chip.label }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="rb-scope-chip rb-scope-all">{{ t('raporlar.scope_all_active') }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Key Output Figures -->
+                <div class="rb-volume-box mb-3">
+                    <div class="small text-muted fw-semibold">{{ t('raporlar.kpi_grand_total') }}</div>
+                    <div class="rb-volume-num" id="rbGrandTotal">{{ "{:,.2f}".format(agg.grand_total) }} ₺</div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <div class="rb-mini-stat">
+                            <strong id="rbTotalFis">{{ agg.total_fis }}</strong>
+                            <span>{{ t('raporlar.kpi_fis_count') }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="rb-mini-stat">
+                            <strong id="rbTotalRows">{{ agg.total_rows }}</strong>
+                            <span>{{ t('raporlar.kpi_row_count') }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Unit Totals -->
+                <div class="mb-3">
+                    <div class="small text-muted fw-semibold mb-1">{{ t('raporlar.unit_totals_title') }}</div>
+                    <div id="rbUnitTotals" class="d-flex flex-wrap gap-2">
+                        {% if agg.unit_totals %}
+                            {% for u in agg.unit_totals %}
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1 fw-semibold">
+                                {{ "{:,.2f}".format(u.miktar) }} {{ u.label }}
+                            </span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="small text-muted">—</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <hr class="my-3 text-muted opacity-25">
+
+                <!-- Export Row Ordering -->
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted mb-1" for="rbSortSelect">{{ t('raporlar.sort_label') }}</label>
+                    <select class="form-select form-select-sm rb-input" id="rbSortSelect">
+                        <option value="date_desc" {% if spec.sort == 'date_desc' %}selected{% endif %}>{{ t('raporlar.sort_date_desc') }}</option>
+                        <option value="date_asc" {% if spec.sort == 'date_asc' %}selected{% endif %}>{{ t('raporlar.sort_date_asc') }}</option>
+                        <option value="total_desc" {% if spec.sort == 'total_desc' %}selected{% endif %}>{{ t('raporlar.sort_total_desc') }}</option>
+                        <option value="total_asc" {% if spec.sort == 'total_asc' %}selected{% endif %}>{{ t('raporlar.sort_total_asc') }}</option>
+                        <option value="qty_desc" {% if spec.sort == 'qty_desc' %}selected{% endif %}>{{ t('raporlar.sort_qty_desc') }}</option>
+                        <option value="qty_asc" {% if spec.sort == 'qty_asc' %}selected{% endif %}>{{ t('raporlar.sort_qty_asc') }}</option>
+                    </select>
+                </div>
+
+                <!-- Primary Export Buttons -->
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-ma-primary py-2" id="rbExcelBtn"
+                            onclick="raporExport(this, 'excel')" {% if agg.total_rows == 0 %}disabled{% endif %}>
+                        <i class="bi bi-file-earmark-excel-fill me-2" aria-hidden="true"></i>{{ t('raporlar.export_excel_btn') }}
+                    </button>
+                    <button type="button" class="btn btn-ma-danger py-2" id="rbPdfBtn"
+                            onclick="raporExport(this, 'pdf')" {% if agg.total_rows == 0 %}disabled{% endif %}>
+                        <i class="bi bi-filetype-pdf me-2" aria-hidden="true"></i>{{ t('raporlar.export_pdf_btn') }}
+                    </button>
+                </div>
+
+                <div class="text-center mt-3">
+                    <button type="button" class="btn btn-link btn-sm text-decoration-none text-success fw-semibold p-0"
+                            id="rbPreviewBtn" {% if agg.total_rows == 0 %}disabled{% endif %}>
+                        <i class="bi bi-eye me-1" aria-hidden="true"></i>{{ t('raporlar.preview_sample_btn') }}
+                    </button>
+                </div>
+            </div>
+        </aside>
     </div>
 </div>
 
-<!-- ADIM 3: DETAYLI DÖNEM SEÇİCİ -->
-<div class="form-section mb-4">
-    <div class="d-flex align-items-center gap-2 mb-3">
-        <span class="report-step-badge">3</span>
-        <h2 class="h5 fw-bold mb-0 text-ma-dark">{{ t('raporlar.step3_title') }}</h2>
-    </div>
-
-    <ul class="nav nav-pills nav-fill gap-2 bg-light p-2 rounded-3 mb-4 report-mode-tabs" id="raporModeTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="tab-ay-btn" data-bs-toggle="tab" data-bs-target="#tab-ay" type="button" role="tab" aria-selected="true">
-                <i class="bi bi-calendar-month me-1" aria-hidden="true"></i>{{ t('raporlar.tab_monthly') }}
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-hafta-btn" data-bs-toggle="tab" data-bs-target="#tab-hafta" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>{{ t('raporlar.tab_weekly') }}
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-yil-btn" data-bs-toggle="tab" data-bs-target="#tab-yil" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar-range me-1" aria-hidden="true"></i>{{ t('raporlar.tab_yearly') }}
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-ozel-btn" data-bs-toggle="tab" data-bs-target="#tab-ozel" type="button" role="tab" aria-selected="false">
-                <i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>{{ t('raporlar.tab_custom') }}
-            </button>
-        </li>
-    </ul>
-
-    <div class="tab-content" id="raporModeContent">
-        <!-- Aylık -->
-        <div class="tab-pane fade show active" id="tab-ay" role="tabpanel" aria-labelledby="tab-ay-btn">
-            <div class="row g-3 align-items-end">
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label for="select-ay-yil" class="form-label fw-bold small">{{ t('raporlar.label_year') }}</label>
-                    <select class="form-select" id="select-ay-yil">
-                        {% for yil in yillar %}
-                        <option value="{{ yil }}">{{ yil }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 col-sm-6 col-md-4">
-                    <label for="select-ay" class="form-label fw-bold small">{{ t('raporlar.label_month') }}</label>
-                    <select class="form-select" id="select-ay">
-                        {% for i in range(1, 13) %}
-                        <option value="{{ i }}">{{ aylar[i] }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-6 col-md-2 d-grid">
-                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ay', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_short') }}
-                    </button>
-                </div>
-                <div class="col-6 col-md-3 d-grid">
-                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ay', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_short') }}
-                    </button>
+<!-- ─── Optional Sample Preview Modal (Zero Clutter on Main Screen) ─── -->
+<div class="modal fade" id="rbPreviewModal" tabindex="-1" aria-labelledby="rbPreviewModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-bottom">
+                <h2 class="modal-title h6 fw-bold mb-0 text-ma-dark" id="rbPreviewModalTitle">
+                    <i class="bi bi-table me-1 text-success" aria-hidden="true"></i>{{ t('raporlar.preview_modal_title') }}
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-ma table-compact mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>{{ t('fis.doc_no') }}</th>
+                                <th>{{ t('common.date') }}</th>
+                                <th>{{ t('common.cari') }}</th>
+                                <th>{{ t('common.fabrika') }}</th>
+                                <th>{{ t('fis.col_wood_type') }}</th>
+                                <th class="text-end">{{ t('fis.col_quantity') }}</th>
+                                <th class="text-end">{{ t('fis.col_total') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rbPreviewTableBody"></tbody>
+                    </table>
                 </div>
             </div>
-        </div>
-
-        <!-- Haftalık -->
-        <div class="tab-pane fade" id="tab-hafta" role="tabpanel" aria-labelledby="tab-hafta-btn">
-            <div class="row g-3 align-items-end">
-                <div class="col-6 col-md-2">
-                    <label for="select-hafta-yil" class="form-label fw-bold small">{{ t('raporlar.label_year') }}</label>
-                    <select class="form-select" id="select-hafta-yil" onchange="haftalariGuncelle()">
-                        {% for yil in yillar %}
-                        <option value="{{ yil }}">{{ yil }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="select-hafta-ay" class="form-label fw-bold small">{{ t('raporlar.label_month') }}</label>
-                    <select class="form-select" id="select-hafta-ay" onchange="haftalariGuncelle()">
-                        {% for i in range(1, 13) %}
-                        <option value="{{ i }}">{{ aylar[i] }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 col-md-4">
-                    <label for="select-hafta-no" class="form-label fw-bold small">{{ t('raporlar.label_week') }}</label>
-                    <select class="form-select" id="select-hafta-no"></select>
-                </div>
-                <div class="col-6 col-md-1 d-grid">
-                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'hafta', 'excel')" aria-label="{{ t('raporlar.aria_weekly_excel') }}">
-                        <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="col-6 col-md-2 d-grid">
-                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'hafta', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_short') }}
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Yıllık -->
-        <div class="tab-pane fade" id="tab-yil" role="tabpanel" aria-labelledby="tab-yil-btn">
-            <div class="row g-3 align-items-end">
-                <div class="col-12 col-md-6">
-                    <label for="select-yil" class="form-label fw-bold small">{{ t('raporlar.label_year_select') }}</label>
-                    <select class="form-select" id="select-yil">
-                        {% for yil in yillar %}
-                        <option value="{{ yil }}">{{ yil }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-6 col-md-3 d-grid">
-                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'yil', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
-                    </button>
-                </div>
-                <div class="col-6 col-md-3 d-grid">
-                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'yil', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Özel Tarih Aralığı -->
-        <div class="tab-pane fade" id="tab-ozel" role="tabpanel" aria-labelledby="tab-ozel-btn">
-            <div class="row g-3 align-items-end">
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label for="input-baslangic" class="form-label fw-bold small">{{ t('raporlar.label_start_date') }}</label>
-                    <input type="date" class="form-control" id="input-baslangic" value="{{ bugun }}">
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label for="input-bitis" class="form-label fw-bold small">{{ t('raporlar.label_end_date') }}</label>
-                    <input type="date" class="form-control" id="input-bitis" value="{{ bugun }}">
-                </div>
-                <div class="col-6 col-md-3 d-grid">
-                    <button type="button" class="btn btn-ma-primary py-2" onclick="raporIndir(this, 'ozel', 'excel')">
-                        <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('raporlar.excel_download') }}
-                    </button>
-                </div>
-                <div class="col-6 col-md-3 d-grid">
-                    <button type="button" class="btn btn-ma-danger py-2" onclick="raporIndir(this, 'ozel', 'pdf')">
-                        <i class="bi bi-filetype-pdf me-1" aria-hidden="true"></i>{{ t('raporlar.pdf_download') }}
-                    </button>
-                </div>
+            <div class="modal-footer bg-light py-2 d-flex justify-content-between">
+                <span class="small text-muted" id="rbPreviewNote"></span>
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ t('common.close') }}</button>
             </div>
         </div>
     </div>
@@ -252,246 +433,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
 <script>
-    const RAPOR_INDIR_URL = "{{ url_for('raporlar.rapor_indir') }}";
-    const RAPOR_INDIR_PDF_URL = "{{ url_for('raporlar.rapor_indir_pdf') }}";
-    const MONTH_NAMES = (window.I18N && window.I18N.months) || ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-
-    function durumGoster(tip, mesaj) {
-        const el = document.getElementById("raporDurum");
-        el.className = `alert alert-${tip} mb-4`;
-        el.textContent = mesaj;
-    }
-
-    function durumTemizle() {
-        const el = document.getElementById("raporDurum");
-        el.className = "alert d-none mb-4";
-        el.textContent = "";
-    }
-
-    function toggleManualInput(id) {
-        const select = document.getElementById(id);
-        const manualContainer = document.getElementById(id + '-manual-container');
-        if (select.value === 'other') {
-            manualContainer.style.display = 'block';
-            document.getElementById(id + '-manual').focus();
-        } else {
-            manualContainer.style.display = 'none';
-            document.getElementById(id + '-manual').value = '';
-        }
-    }
-
-    function getFirmaFiltreleri() {
-        const cariSelectValue = document.getElementById("filter-cari").value;
-        const fabrikaSelectValue = document.getElementById("filter-fabrika").value;
-        let cariKodu = "", cariAdi = "", fabrikaKodu = "", fabrikaAdi = "";
-
-        if (cariSelectValue === 'other') cariAdi = document.getElementById("filter-cari-manual").value.trim();
-        else cariKodu = cariSelectValue;
-
-        if (fabrikaSelectValue === 'other') fabrikaAdi = document.getElementById("filter-fabrika-manual").value.trim();
-        else fabrikaKodu = fabrikaSelectValue;
-
-        return `&cari_kodu=${encodeURIComponent(cariKodu)}&cari_adi=${encodeURIComponent(cariAdi)}&fabrika_kodu=${encodeURIComponent(fabrikaKodu)}&fabrika_adi=${encodeURIComponent(fabrikaAdi)}`;
-    }
-
-    function raporHizliIndir(btn, filtre, format) {
-        durumTemizle();
-        const baseUrl = format === 'pdf' ? RAPOR_INDIR_PDF_URL : RAPOR_INDIR_URL;
-        let url = `${baseUrl}?filtre=${encodeURIComponent(filtre)}`;
-        if (filtre !== 'god_mode') url += getFirmaFiltreleri();
-
-        if (format === 'excel') indirExcelJS(url, btn);
-        else indirPDFJS(url, btn, `WoodERP_Rapor_${filtre}.pdf`);
-    }
-
-    function raporIndir(btn, tip, format) {
-        durumTemizle();
-        const baseUrl = format === 'pdf' ? RAPOR_INDIR_PDF_URL : RAPOR_INDIR_URL;
-        let filtreKod = tip;
-
-        if (tip === "yil") {
-            filtreKod = `yil_${document.getElementById("select-yil").value}`;
-        } else if (tip === "ay") {
-            const yil = document.getElementById("select-ay-yil").value;
-            const ay = document.getElementById("select-ay").value.padStart(2, "0");
-            filtreKod = `ay_${yil}_${ay}`;
-        } else if (tip === "hafta") {
-            const yil = document.getElementById("select-hafta-yil").value;
-            const ay = document.getElementById("select-hafta-ay").value.padStart(2, "0");
-            const haftaNo = document.getElementById("select-hafta-no").value;
-            filtreKod = `hafta_${yil}_${ay}_${haftaNo}`;
-        } else if (tip === "ozel") {
-            const baslangic = document.getElementById("input-baslangic").value;
-            const bitis = document.getElementById("input-bitis").value;
-            if (!baslangic || !bitis) {
-                durumGoster("warning", window.t("js.select_both_dates"));
-                return;
-            }
-            if (baslangic > bitis) {
-                durumGoster("warning", window.t("js.start_after_end"));
-                return;
-            }
-            filtreKod = `ozel&baslangic=${baslangic}&bitis=${bitis}`;
-        }
-
-        const url = `${baseUrl}?filtre=${filtreKod}${getFirmaFiltreleri()}`;
-        const pdfName = `WoodERP_Rapor_${tip}_${new Date().toISOString().slice(0, 10)}.pdf`;
-        if (format === 'excel') indirExcelJS(url, btn);
-        else indirPDFJS(url, btn, pdfName);
-    }
-
-    async function indirPDFJS(url, btn, pdfFilename) {
-        const originalHtml = btn ? btn.innerHTML : '';
-        if (btn) {
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
-            btn.disabled = true;
-        }
-        try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(window.t("js.server_error") + ": " + response.status);
-            const html = await response.text();
-            const container = document.getElementById('pdf-render-area');
-            container.innerHTML = html;
-            const element = container.querySelector('#rapor-pdf-container') || container;
-            await html2pdf().set({
-                margin: 0.5,
-                filename: pdfFilename || 'WoodERP_Rapor.pdf',
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 3 },
-                jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' },
-                pagebreak: { mode: ['css', 'legacy'] }
-            }).from(element).save();
-            container.innerHTML = '';
-        } catch (error) {
-            durumGoster("danger", window.t("js.pdf_create_error"));
-        } finally {
-            if (btn) {
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            }
-        }
-    }
-
-    async function indirExcelJS(url, btn) {
-        const originalHtml = btn ? btn.innerHTML : '';
-        if (btn) {
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${window.t('js.preparing')}`;
-            btn.disabled = true;
-        }
-        try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(window.t("js.server_error") + ": " + response.status);
-            const result = await response.json();
-            const data = result.data;
-            const fileName = result.filename || "Rapor.xlsx";
-
-            if (!data || data.length === 0) {
-                durumGoster("info", window.t("js.no_report_records"));
-                return;
-            }
-
-            const workbook = new ExcelJS.Workbook();
-            const worksheet = workbook.addWorksheet(window.t('excel.sheet_shipment_report'), {
-                views: [{ state: 'frozen', ySplit: 1 }]
-            });
-            const columns = [
-                { header: window.t('excel.col_fis_no'), key: "Fiş No" },
-                { header: window.t('excel.col_date'), key: "Tarih" },
-                { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No" },
-                { header: window.t('excel.col_cari'), key: "Sevk Eden Cari" },
-                { header: window.t('excel.col_fabrika'), key: "Fabrika" },
-                { header: window.t('excel.col_plate'), key: "Plaka No" },
-                { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi" },
-                { header: window.t('excel.col_diameter'), key: "Çap" },
-                { header: window.t('excel.col_quantity'), key: "Miktar" },
-                { header: window.t('excel.col_unit'), key: "Birim" },
-                { header: window.t('excel.col_unit_price'), key: "Birim Fiyat" },
-                { header: window.t('excel.col_total_amount'), key: "Toplam Tutar" }
-            ];
-            worksheet.columns = columns;
-            worksheet.addRows(data);
-
-            const headerRow = worksheet.getRow(1);
-            headerRow.height = 25;
-            headerRow.eachCell((cell) => {
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
-                cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-                cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            });
-
-            worksheet.eachRow((row, rowNumber) => {
-                if (rowNumber > 1) {
-                    row.eachCell((cell) => {
-                        if (rowNumber % 2 === 0) {
-                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F5F0' } };
-                        }
-                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
-                        if (typeof cell.value === 'number') cell.numFmt = '#,##0.00';
-                    });
-                }
-            });
-
-            worksheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
-            worksheet.columns.forEach(column => {
-                let maxLength = column.header.length + 5;
-                column.eachCell({ includeEmpty: true }, cell => {
-                    const len = cell.value ? cell.value.toString().length + 2 : 10;
-                    if (len > maxLength) maxLength = len;
-                });
-                column.width = Math.min(maxLength, 40);
-            });
-
-            const buffer = await workbook.xlsx.writeBuffer();
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-            const downloadUrl = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = downloadUrl;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(downloadUrl);
-        } catch (error) {
-            durumGoster("danger", window.t("js.excel_create_error"));
-        } finally {
-            if (btn) {
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            }
-        }
-    }
-
-    function haftalariGuncelle() {
-        const yil = parseInt(document.getElementById("select-hafta-yil").value, 10);
-        const ay = parseInt(document.getElementById("select-hafta-ay").value, 10);
-        const select = document.getElementById("select-hafta-no");
-        select.innerHTML = "";
-
-        const ayinIlkGunu = new Date(yil, ay - 1, 1);
-        const sonGun = new Date(yil, ay, 0).getDate();
-        const ilkGunHaftaIci = ayinIlkGunu.getDay(); // 0=Pazar .. 6=Cumartesi
-        const ilkPazaraKadar = ilkGunHaftaIci === 0 ? 0 : 7 - ilkGunHaftaIci;
-
-        let haftaNo = 1;
-        let bas = 1;
-        let bit = Math.min(1 + ilkPazaraKadar, sonGun);
-
-        while (bas <= sonGun) {
-            const opt = document.createElement("option");
-            opt.value = haftaNo;
-            opt.textContent = window.t("js.week_option", {
-                week: haftaNo,
-                start: bas,
-                month: MONTH_NAMES[ay],
-                end: bit
-            });
-            select.appendChild(opt);
-            haftaNo++;
-            bas = bit + 1;
-            bit = Math.min(bas + 6, sonGun);
-        }
-    }
-
-    document.addEventListener("DOMContentLoaded", haftalariGuncelle);
+    window.REPORT_CFG = {
+        pageUrl: {{ url_for('raporlar.raporlar') | tojson }},
+        summaryUrl: {{ url_for('raporlar.rapor_ozet') | tojson }},
+        excelUrl: {{ url_for('raporlar.rapor_indir') | tojson }},
+        pdfUrl: {{ url_for('raporlar.rapor_indir_pdf') | tojson }},
+        exportQs: {{ export_qs | tojson }},
+        selectedWeek: {{ (spec.period_ui.hafta or '1') | tojson }},
+        unitTotalsSheetName: {{ t('raporlar.unit_totals_title') | tojson }},
+        statusReady: {{ t('raporlar.status_ready') | tojson }},
+        statusEmpty: {{ t('raporlar.status_empty') | tojson }},
+        scopeAllText: {{ t('raporlar.scope_all_active') | tojson }},
+        previewNoteTpl: {{ t('raporlar.preview_modal_note') | tojson }}
+    };
 </script>
+<script src="{{ url_for('static', filename='js/raporlar.js') }}"></script>
 {% endblock %}

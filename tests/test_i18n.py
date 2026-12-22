@@ -3,7 +3,7 @@ import re
 from app.constants import AGAC_CINSLERI, BIRIMLER, CAPLER
 from app.extensions import db
 from app.i18n import _TRANSLATIONS, DEFAULT_LANG, SUPPORTED_LANGS, t, t_domain
-from app.models import Cari, StokBildirim
+from app.models import Partner, StokBildirim
 
 
 def test_translation_catalogs_have_identical_keys_and_domain_coverage():
@@ -100,7 +100,7 @@ def test_set_lang_switches_session_and_redirects_safely_via_referrer(client):
 def test_russian_pages_flash_and_domain_option_values(client):
     client.get("/set-lang/ru")
 
-    for route in ["/", "/yeni_fis", "/fisleri_goruntule", "/kartlar", "/stoklar", "/raporlar"]:
+    for route in ["/", "/yeni_fis", "/fisleri_goruntule", "/kartlar", "/stoklar", "/raporlar", "/analiz", "/sistem"]:
         res = client.get(route)
         assert res.status_code == 200
         html = res.get_data(as_text=True)
@@ -140,7 +140,7 @@ def test_russian_pages_flash_and_domain_option_values(client):
 
 def test_flash_approval_message_in_russian(client, app):
     with app.app_context():
-        db.session.add(Cari(firma_kodu="C-001", firma_adi="Тест Кооп", aktif_mi=True))
+        db.session.add(Partner(firma_kodu="C-001", partner_type="cari", firma_adi="Тест Кооп", aktif_mi=True))
         b = StokBildirim(
             tip="dusum",
             cari_kodu="C-001",

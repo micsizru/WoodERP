@@ -1,28 +1,41 @@
-from datetime import date, timedelta
+from datetime import date
 import pytest
 from app.exceptions import ValidationError
 from app.extensions import db
-from app.models import Cari, Fabrika
+from app.models import Partner
 from app.services.fis_service import FisService
 from app.services.kartlar_service import KartlarService
-from app.utils import istanbul_today, sanitize_excel_cell, tarih_araligi_hesapla, yeni_firma_kodu_uret
+from app.utils import istanbul_today, sanitize_excel_cell, sanitize_filename, tarih_araligi_hesapla, yeni_firma_kodu_uret
 
 
 def test_yeni_firma_kodu_uret_beyond_999(app):
-    db.session.add(Cari(firma_kodu="C-999", firma_adi="Eski 999", aktif_mi=True))
-    db.session.add(Cari(firma_kodu="C-1000", firma_adi="Eski 1000", aktif_mi=True))
+    db.session.add(Partner(firma_kodu="C-999", partner_type="cari", firma_adi="Eski 999", aktif_mi=True))
+    db.session.add(Partner(firma_kodu="C-1000", partner_type="cari", firma_adi="Eski 1000", aktif_mi=True))
     db.session.commit()
 
-    assert yeni_firma_kodu_uret("cari", Cari, Fabrika) == "C-1001"
+    assert yeni_firma_kodu_uret("cari") == "C-1001"
+
+
+def test_partner_codes_never_reused_after_archive(app):
+    k1 = KartlarService.add_kart("cari", {"firma_adi": "İlk Koop"})
+    assert k1 == "C-001"
+    KartlarService.delete_kart("cari", k1)
+    k2 = KartlarService.add_kart("cari", {"firma_adi": "İkinci Koop"})
+    assert k2 == "C-002"
+
+    # Arşivden geri yüklenebilmeli
+    KartlarService.restore_kart("cari", k1)
+    restored = Partner.query.filter_by(firma_kodu=k1).first()
+    assert restored.aktif_mi is True
 
 
 def test_get_all_hacimler_excludes_archived_fis(app):
-    db.session.add(Cari(firma_kodu="C-001", firma_adi="Koop 1", aktif_mi=True))
-    db.session.add(Fabrika(firma_kodu="F-001", firma_adi="Fab 1", aktif_mi=True))
+    db.session.add(Partner(firma_kodu="C-001", partner_type="cari", firma_adi="Koop 1", aktif_mi=True))
+    db.session.add(Partner(firma_kodu="F-001", partner_type="fabrika", firma_adi="Fab 1", aktif_mi=True))
     db.session.commit()
 
     bugun = istanbul_today().isoformat()
-    f1 = FisService.create_fis(
+    FisService.create_fis(
         {
             "tarih": bugun,
             "sevk_eden_cari": "Koop 1",
@@ -52,10 +65,10 @@ def test_get_all_hacimler_excludes_archived_fis(app):
     assert hacimler["C-001"]["tum"] == 1000.0
     assert hacimler["C-001"]["bu_ay"] == 1000.0
     assert hacimler["C-001"]["son_30"] == 1000.0
+    assert hacimler["C-001"]["fis_sayisi"] == 1
 
 
 def test_weekly_date_range_covers_start_of_month_and_validates_bad_filters():
-    # Mayıs 2026 Cuma günü başlıyor -> 1. hafta 1-3 Mayıs olmalı, gün düşmemeli
     b1, s1 = tarih_araligi_hesapla("hafta_2026_05_1")
     assert b1 == date(2026, 5, 1)
     assert s1 == date(2026, 5, 3)
@@ -69,9 +82,12 @@ def test_weekly_date_range_covers_start_of_month_and_validates_bad_filters():
             tarih_araligi_hesapla(bad)
 
 
-def test_sanitize_excel_cell():
+def test_sanitize_excel_cell_and_filename():
     assert sanitize_excel_cell("=CMD('calc')") == "'=CMD('calc')"
     assert sanitize_excel_cell("+123") == "'+123"
     assert sanitize_excel_cell("-123") == "'-123"
     assert sanitize_excel_cell("@SUM(A1)") == "'@SUM(A1)"
     assert sanitize_excel_cell("Normal Firma") == "Normal Firma"
+
+    assert "/" not in sanitize_filename("A/B:C*D? Orman Şti.")
+    assert ":" not in sanitize_filename("A/B:C*D? Orman Şti.")

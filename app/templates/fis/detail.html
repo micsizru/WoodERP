@@ -2,21 +2,49 @@
 {% block title %}{{ t('fis.detail_title', id=fis.id) }}{% endblock %}
 
 {% block content %}
-<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <h1 class="h2">
-        <i class="bi bi-receipt me-2" aria-hidden="true"></i>{{ t('fis.detail_header', id=fis.id) }}
-        {% if not fis.aktif_mi %}
-        <span class="badge bg-secondary ms-2 fs-6">{{ t('fis.archived_pill') }}</span>
-        {% endif %}
-    </h1>
+{% set st = fis.stok_durumu %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h2 d-flex flex-wrap align-items-center gap-2">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            <span>{{ fis.doc_no }}</span>
+            {% if not fis.aktif_mi %}
+            <span class="badge bg-secondary fs-6">{{ t('fis.archived_pill') }}</span>
+            {% endif %}
+            {% if st == 'onaylandi' %}
+            <span class="badge bg-success-subtle text-success fs-6">{{ t('fis.status_onaylandi') }}</span>
+            {% elif st == 'bekliyor' %}
+            <span class="badge bg-warning-subtle text-warning fs-6">{{ t('fis.status_bekliyor') }}</span>
+            {% elif st == 'reddedildi' %}
+            <span class="badge bg-danger-subtle text-danger fs-6">{{ t('fis.status_reddedildi') }}</span>
+            {% elif st == 'kismi' %}
+            <span class="badge bg-info-subtle text-info fs-6">{{ t('fis.status_kismi') }}</span>
+            {% else %}
+            <span class="badge bg-light text-secondary border fs-6">{{ t('fis.status_stok_disi') }}</span>
+            {% endif %}
+        </h1>
+        <div class="small text-muted mt-1">
+            {{ t('fis.created_meta', date=fis.created_at.strftime('%d.%m.%Y %H:%M'), actor=fis.created_by) }}
+            · {{ t('fis.updated_meta', date=fis.updated_at.strftime('%d.%m.%Y %H:%M'), actor=fis.updated_by) }}
+        </div>
+    </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('fis.fisleri_goruntule', arsiv=0 if fis.aktif_mi else 1) }}" class="btn btn-ma-outline">
+        <a href="{{ url_for('fis.fisleri_goruntule', arsiv=0 if fis.aktif_mi else 1) }}" class="btn btn-ma-outline btn-sm">
             <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.back') }}
         </a>
-        <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-ma-info-subtle">
+        <button type="button" class="btn btn-light border btn-sm js-fis-excel"
+                data-url="{{ url_for('fis.tek_fis_excel', fis_id=fis.id) }}">
+            <i class="bi bi-file-earmark-excel-fill text-success me-1" aria-hidden="true"></i> Excel
+        </button>
+        <button type="button" class="btn btn-light border btn-sm js-fis-pdf"
+                data-url="{{ url_for('fis.tek_fis_pdf', fis_id=fis.id) }}"
+                data-filename="{{ fis.doc_no }}">
+            <i class="bi bi-filetype-pdf text-danger me-1" aria-hidden="true"></i> PDF
+        </button>
+        <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-ma-info-subtle btn-sm">
             <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> {{ t('common.edit') }}
         </a>
-        <button type="button" class="btn btn-ma-danger" data-bs-toggle="modal" data-bs-target="#silModal">
+        <button type="button" class="btn btn-ma-danger btn-sm" data-bs-toggle="modal" data-bs-target="#silModal">
             <i class="bi bi-trash3-fill me-1" aria-hidden="true"></i> {{ t('fis.archive_or_delete_btn') }}
         </button>
     </div>
@@ -32,15 +60,23 @@
         <div class="detail-item">
             <div class="detail-label">{{ t('fis.label_cari') }}</div>
             <div class="detail-value">
+                {% if fis.cari_kodu %}
+                <a href="{{ url_for('kartlar.kart_detay', firma_kodu=fis.cari_kodu) }}" class="text-decoration-none text-dark">{{ fis.guncel_sevk_eden_cari }}</a>
+                <span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.cari_kodu }}</span>
+                {% else %}
                 {{ fis.guncel_sevk_eden_cari }}
-                {% if fis.cari_kodu %}<span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.cari_kodu }}</span>{% endif %}
+                {% endif %}
             </div>
         </div>
         <div class="detail-item">
             <div class="detail-label">{{ t('fis.label_fabrika') }}</div>
             <div class="detail-value">
+                {% if fis.fabrika_kodu %}
+                <a href="{{ url_for('kartlar.kart_detay', firma_kodu=fis.fabrika_kodu) }}" class="text-decoration-none text-dark">{{ fis.guncel_sevk_yeri_fabrika }}</a>
+                <span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.fabrika_kodu }}</span>
+                {% else %}
                 {{ fis.guncel_sevk_yeri_fabrika }}
-                {% if fis.fabrika_kodu %}<span class="badge bg-secondary ms-1" style="font-size:0.7rem;">{{ fis.fabrika_kodu }}</span>{% endif %}
+                {% endif %}
             </div>
         </div>
         <div class="detail-item">
@@ -56,6 +92,12 @@
             <div class="detail-value text-success">₺ {{ '{:,.2f}'.format(genel_toplam) }}</div>
         </div>
     </div>
+    {% if fis.notes %}
+    <div class="mt-3 p-3 rounded-3 bg-light border">
+        <div class="small fw-bold text-muted mb-1"><i class="bi bi-sticky me-1" aria-hidden="true"></i>{{ t('fis.notes_title') }}</div>
+        <div class="small">{{ fis.notes }}</div>
+    </div>
+    {% endif %}
 </div>
 
 <div class="form-section">
@@ -78,9 +120,12 @@
                 {% for d in fis.detaylar %}
                 <tr>
                     <td>{{ loop.index }}</td>
-                    <td>{{ t_domain('wood', d.agac_cinsi) }}</td>
+                    <td>
+                        {{ t_domain('wood', d.agac_cinsi) }}
+                        {% if d.stok_disi %}<span class="badge bg-light text-secondary border ms-1">{{ t('fis.status_stok_disi') }}</span>{% endif %}
+                    </td>
                     <td>{{ t_domain('diameter', d.cap) }}</td>
-                    <td>{{ d.miktar }}</td>
+                    <td>{{ '{:,.2f}'.format(d.miktar) }}</td>
                     <td>{{ t_domain('unit', d.birim) }}</td>
                     <td>₺ {{ '{:,.2f}'.format(d.birim_fiyat) }}</td>
                     <td><strong>₺ {{ '{:,.2f}'.format(d.toplam_tutar) }}</strong></td>
@@ -100,6 +145,30 @@
     {% endif %}
 </div>
 
+<!-- Belge Degisiklik Gecmisi -->
+<div class="erp-panel mb-4">
+    <div class="erp-panel-header">
+        <h2 class="h6"><i class="bi bi-clock-history text-success me-2" aria-hidden="true"></i>{{ t('fis.history_title') }}</h2>
+    </div>
+    {% if gecmis %}
+    <ul class="erp-timeline">
+        {% for log in gecmis %}
+        <li class="erp-timeline-item">
+            <span class="erp-timeline-dot bg-light border text-secondary"><i class="bi bi-dot" aria-hidden="true"></i></span>
+            <div class="flex-grow-1">
+                <div class="small fw-medium">{{ log.summary }}</div>
+                <div class="text-muted" style="font-size:0.74rem;">
+                    <strong>{{ log.actor }}</strong> · {{ log.created_at.strftime('%d.%m.%Y %H:%M') }} · <span class="badge bg-light text-secondary border">{{ log.action }}</span>
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="p-3 text-muted small">{{ t('fis.no_history') }}</div>
+    {% endif %}
+</div>
+
 <div class="modal fade" id="silModal" tabindex="-1" aria-labelledby="silModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:16px; border:none; overflow:hidden;">
@@ -110,9 +179,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
             </div>
             <div class="modal-body py-4 text-center">
-                <p class="mb-2 fs-6">
-                    <strong>#{{ fis.id }}</strong> {{ t('fis.delete_modal_detail_prompt') }}
-                </p>
+                <p class="mb-2 fs-6"><strong>{{ fis.doc_no }}</strong> {{ t('fis.delete_modal_detail_prompt') }}</p>
                 <p class="text-muted small mb-0">
                     <strong>{{ t('fis.delete_modal_archive_label') }}</strong> {{ t('fis.delete_modal_detail_archive_desc') }}<br>
                     <strong>{{ t('fis.delete_modal_perm_label') }}</strong> {{ t('fis.delete_modal_perm_desc') }}
@@ -145,4 +212,92 @@
         </div>
     </div>
 </div>
+
+<div id="pdf-render-area" aria-hidden="true" style="position:fixed; left:-9999px; top:0; width:800px; background:white;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script>
+document.addEventListener("click", async function (e) {
+    const pdfBtn = e.target.closest(".js-fis-pdf");
+    if (pdfBtn) {
+        const originalHtml = pdfBtn.innerHTML;
+        pdfBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${window.t('js.preparing')}`;
+        pdfBtn.disabled = true;
+        try {
+            const response = await fetch(pdfBtn.dataset.url);
+            if (!response.ok) throw new Error(window.t('js.server_error'));
+            const html = await response.text();
+            const container = document.getElementById('pdf-render-area');
+            container.innerHTML = html;
+            const element = container.querySelector('#fis-pdf-container') || container;
+            await html2pdf().set({
+                margin: 0.5,
+                filename: (pdfBtn.dataset.filename || 'Fis') + '.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 3 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            }).from(element).save();
+            container.innerHTML = '';
+        } catch (err) {
+            alert(window.t('js.pdf_download_error'));
+        } finally {
+            pdfBtn.innerHTML = originalHtml;
+            pdfBtn.disabled = false;
+        }
+        return;
+    }
+
+    const excelBtn = e.target.closest(".js-fis-excel");
+    if (excelBtn) {
+        const originalHtml = excelBtn.innerHTML;
+        excelBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${window.t('js.preparing')}`;
+        excelBtn.disabled = true;
+        try {
+            const response = await fetch(excelBtn.dataset.url);
+            if (!response.ok) throw new Error(window.t('js.server_error'));
+            const result = await response.json();
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet(window.t('excel.sheet_fis_detail'));
+            worksheet.columns = [
+                { header: window.t('excel.col_fis_no'), key: "Fiş No", width: 18 },
+                { header: window.t('excel.col_date'), key: "Tarih", width: 14 },
+                { header: window.t('excel.col_cari'), key: "Sevk Eden Cari", width: 28 },
+                { header: window.t('excel.col_fabrika'), key: "Fabrika", width: 28 },
+                { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No", width: 18 },
+                { header: window.t('excel.col_plate'), key: "Plaka No", width: 14 },
+                { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi", width: 20 },
+                { header: window.t('excel.col_diameter'), key: "Çap", width: 12 },
+                { header: window.t('excel.col_quantity'), key: "Miktar", width: 12 },
+                { header: window.t('excel.col_unit'), key: "Birim", width: 10 },
+                { header: window.t('excel.col_unit_price'), key: "Birim Fiyat", width: 14 },
+                { header: window.t('excel.col_total_amount'), key: "Toplam Tutar", width: 15 }
+            ];
+            worksheet.addRows(result.data || []);
+            worksheet.getRow(1).eachCell((cell) => {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
+                cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+                cell.alignment = { horizontal: 'center' };
+            });
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = result.filename || "Fis.xlsx";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            alert(window.t('js.excel_download_error'));
+        } finally {
+            excelBtn.innerHTML = originalHtml;
+            excelBtn.disabled = false;
+        }
+    }
+});
+</script>
 {% endblock %}

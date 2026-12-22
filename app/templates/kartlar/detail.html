@@ -1,0 +1,159 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ t('kartlar.detail_title', code=partner.firma_kodu) }} – WoodERP{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h1 class="h2 d-flex align-items-center flex-wrap gap-2">
+            <span class="erp-doc-pill fs-6">{{ partner.firma_kodu }}</span>
+            <span>{{ partner.firma_adi }}</span>
+            {% if not partner.aktif_mi %}
+            <span class="badge bg-secondary fs-6">{{ t('kartlar.archived_badge') }}</span>
+            {% endif %}
+        </h1>
+        <div class="small text-muted mt-1">
+            {{ t('common.cari' if partner.partner_type == 'cari' else 'common.fabrika') }} ·
+            {{ t('fis.created_meta', date=partner.created_at.strftime('%d.%m.%Y %H:%M'), actor=partner.created_by) }}
+        </div>
+    </div>
+    <a href="{{ url_for('kartlar.kartlar', tab=partner.partner_type, arsiv=0 if partner.aktif_mi else 1) }}" class="btn btn-ma-outline btn-sm">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> {{ t('common.back') }}
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="erp-kpi-card">
+            <div class="erp-kpi-label">{{ t('kartlar.this_month') }}</div>
+            <div class="erp-kpi-value">{{ "{:,.2f}".format(hacim.bu_ay) }} ₺</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="erp-kpi-card">
+            <div class="erp-kpi-label">{{ t('kartlar.last_30_days') }}</div>
+            <div class="erp-kpi-value">{{ "{:,.2f}".format(hacim.son_30) }} ₺</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="erp-kpi-card">
+            <div class="erp-kpi-label">{{ t('kartlar.all_time') }}</div>
+            <div class="erp-kpi-value text-success">{{ "{:,.2f}".format(hacim.tum) }} ₺</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="erp-kpi-card">
+            <div class="erp-kpi-label">{{ t('kartlar.shipment_count') }}</div>
+            <div class="erp-kpi-value">{{ hacim.fis_sayisi }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="erp-panel h-100 p-3">
+            <h2 class="h6 fw-bold text-ma-dark mb-3"><i class="bi bi-info-circle text-success me-1" aria-hidden="true"></i> {{ t('kartlar.detail_title', code=partner.firma_kodu) }}</h2>
+            <dl class="row small mb-0">
+                <dt class="col-5 text-muted">{{ t('kartlar.tax_office_short') }}</dt><dd class="col-7">{{ partner.vergi_dairesi or '-' }}</dd>
+                <dt class="col-5 text-muted">{{ t('kartlar.tax_no_short') }}</dt><dd class="col-7">{{ partner.vergi_numarasi or '-' }}</dd>
+                <dt class="col-5 text-muted">{{ t('kartlar.phone_short') }}</dt><dd class="col-7">{{ partner.telefon_no or '-' }}</dd>
+                <dt class="col-5 text-muted">{{ t('kartlar.label_email') }}</dt><dd class="col-7">{{ partner.e_posta or '-' }}</dd>
+                <dt class="col-5 text-muted">{{ t('kartlar.label_address') }}</dt><dd class="col-7">{{ partner.firma_adres or '-' }}</dd>
+                {% if partner.notes %}
+                <dt class="col-5 text-muted">{{ t('kartlar.label_notes') }}</dt><dd class="col-7">{{ partner.notes }}</dd>
+                {% endif %}
+            </dl>
+            {% if birim_ozeti %}
+            <div class="mt-3 pt-3 border-top">
+                <div class="small fw-bold text-muted mb-2">{{ t('kartlar.unit_totals_title') }}</div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for b in birim_ozeti %}
+                    <span class="badge bg-light text-dark border px-3 py-2">{{ "{:,.2f}".format(b.miktar) }} {{ t_domain('unit', b.birim) }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="erp-panel h-100">
+            <div class="erp-panel-header">
+                <h2><i class="bi bi-receipt text-success me-2" aria-hidden="true"></i>{{ t('kartlar.recent_shipments_title') }}</h2>
+            </div>
+            {% if son_fisler %}
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">{{ t('fis.doc_no') }}</th>
+                            <th>{{ t('common.date') }}</th>
+                            <th>{{ t('fis.label_plate') }}</th>
+                            <th class="text-end pe-3">{{ t('fis.col_total') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in son_fisler %}
+                        <tr>
+                            <td class="ps-3"><a href="{{ url_for('fis.fis_detay', fis_id=f.id) }}" class="erp-doc-pill text-decoration-none">{{ f.doc_no }}</a></td>
+                            <td>{{ f.tarih.strftime('%d.%m.%Y') }}</td>
+                            <td>{{ f.plaka_no }}</td>
+                            <td class="text-end fw-bold pe-3">{{ "{:,.2f}".format(f.toplam_tutar) }} ₺</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-muted small">{{ t('dashboard.no_data_yet') }}</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if partner.partner_type == 'cari' and stoklar %}
+<div class="erp-panel mb-4">
+    <div class="erp-panel-header">
+        <h2><i class="bi bi-boxes text-success me-2" aria-hidden="true"></i>{{ t('kartlar.current_stock_title') }}</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">{{ t('stok.col_wood') }}</th>
+                    <th class="text-end pe-3">{{ t('stok.col_qty') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in stoklar %}
+                <tr>
+                    <td class="ps-3 fw-medium">{{ t_domain('wood', s.kalem) }}</td>
+                    <td class="text-end pe-3 fw-bold">{{ "{:,.2f}".format(s.miktar) }} {{ t_domain('unit', s.birim) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="erp-panel">
+    <div class="erp-panel-header">
+        <h2><i class="bi bi-clock-history text-success me-2" aria-hidden="true"></i>{{ t('kartlar.history_title') }}</h2>
+    </div>
+    {% if gecmis %}
+    <ul class="erp-timeline">
+        {% for log in gecmis %}
+        <li class="erp-timeline-item">
+            <span class="erp-timeline-dot bg-light border text-secondary"><i class="bi bi-dot" aria-hidden="true"></i></span>
+            <div>
+                <div class="small fw-medium">{{ log.summary }}</div>
+                <div class="text-muted" style="font-size:0.74rem;">{{ log.actor }} · {{ log.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="p-3 text-muted small">{{ t('fis.no_history') }}</div>
+    {% endif %}
+</div>
+{% endblock %}

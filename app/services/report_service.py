@@ -552,6 +552,22 @@ class ReportService:
         ]
 
     @staticmethod
+    def get_builder_context(params, partner_name_map: dict[str, str] | None = None) -> dict:
+        """Rapor olusturucu ekrani icin yalnizca ozet ve chipleri dondurur (gereksiz 40 satir sorgusunu atlar)."""
+        spec = ReportService.build_filter_spec(params)
+        agg = ReportService._compute_aggregates(spec)
+        export_qs = urlencode(ReportService._serialize_spec_params(spec, include_page=False))
+        chips = ReportService._build_chips(spec, partner_name_map or {})
+        return {
+            "spec": spec,
+            "agg": agg,
+            "chips": chips,
+            "active_filter_count": ReportService._count_drawer_filters(spec),
+            "period_label": ReportService._format_period_label(spec),
+            "export_qs": export_qs,
+        }
+
+    @staticmethod
     def get_report_view(params, partner_name_map: dict[str, str] | None = None) -> dict:
         spec = ReportService.build_filter_spec(params)
         agg = ReportService._compute_aggregates(spec)

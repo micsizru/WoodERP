@@ -6,6 +6,16 @@
     <h1 class="h2"><i class="bi bi-plus-circle-fill me-2" aria-hidden="true"></i>{{ t('fis.create_header') }}</h1>
 </div>
 
+{% if kopya_fis %}
+<div class="alert alert-info d-flex align-items-start gap-2 rounded-3 mb-3" role="status">
+    <i class="bi bi-copy fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+    <div class="small">
+        <strong>{{ t('fis.copy_banner_title', doc_no=kopya_fis.doc_no) }}</strong><br>
+        {{ t('fis.copy_banner_desc') }}
+    </div>
+</div>
+{% endif %}
+
 <div class="form-section">
     <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>{{ t('fis.truck_info_title') }}</h2>
     <div class="row g-3">
@@ -15,33 +25,50 @@
         </div>
         <div class="col-md-4">
             <label for="sevk_eden_cari_select" class="form-label">{{ t('fis.label_cari') }}</label>
-            <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari'); fetchMevcutStok();" required>
-                <option value="" disabled selected>{{ t('fis.select_cari') }}</option>
+            {% set copy_cari_code = kopya_fis.cari_kodu if kopya_fis else None %}
+            {% set ns = namespace(cari_tanimli=false, fabrika_tanimli=false) %}
+            {% if kopya_fis %}
                 {% for c in cariler %}
-                <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}">{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
+                    {% if c.firma_kodu == copy_cari_code %}{% set ns.cari_tanimli = true %}{% endif %}
                 {% endfor %}
-                <option value="other">{{ t('fis.manual_option') }}</option>
+            {% endif %}
+            <select class="form-select" id="sevk_eden_cari_select" onchange="toggleManualInput('sevk_eden_cari'); fetchMevcutStok();" required>
+                <option value="" disabled {% if not kopya_fis %}selected{% endif %}>{{ t('fis.select_cari') }}</option>
+                {% for c in cariler %}
+                <option value="{{ c.firma_kodu }}" data-adi="{{ c.firma_adi }}" {% if copy_cari_code and c.firma_kodu == copy_cari_code %}selected{% endif %}>{{ c.firma_adi }} ({{ c.firma_kodu }})</option>
+                {% endfor %}
+                <option value="other" {% if kopya_fis and not ns.cari_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
             <label for="sevk_eden_cari_manual" class="visually-hidden">{{ t('fis.manual_cari_sr') }}</label>
             <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_eden_cari_manual"
-                   placeholder="{{ t('fis.manual_cari_placeholder') }}" style="display:none;">
+                   placeholder="{{ t('fis.manual_cari_placeholder') }}"
+                   style="display:{% if kopya_fis and not ns.cari_tanimli %}block{% else %}none{% endif %};"
+                   value="{% if kopya_fis and not ns.cari_tanimli %}{{ kopya_fis.sevk_eden_cari }}{% endif %}">
         </div>
         <div class="col-md-4">
             <label for="plaka_no" class="form-label">{{ t('fis.label_plate') }}</label>
-            <input type="text" class="form-control" id="plaka_no" placeholder="{{ t('fis.plate_placeholder') }}" required>
+            <input type="text" class="form-control" id="plaka_no" value="{{ kopya_fis.plaka_no if kopya_fis else '' }}" placeholder="{{ t('fis.plate_placeholder') }}" required>
         </div>
         <div class="col-md-6">
             <label for="sevk_yeri_fabrika_select" class="form-label">{{ t('fis.label_fabrika') }}</label>
-            <select class="form-select" id="sevk_yeri_fabrika_select" onchange="toggleManualInput('sevk_yeri_fabrika')" required>
-                <option value="" disabled selected>{{ t('fis.select_fabrika') }}</option>
+            {% set copy_fab_code = kopya_fis.fabrika_kodu if kopya_fis else None %}
+            {% if kopya_fis %}
                 {% for f in fabrikalar %}
-                <option value="{{ f.firma_kodu }}" data-adi="{{ f.firma_adi }}">{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
+                    {% if f.firma_kodu == copy_fab_code %}{% set ns.fabrika_tanimli = true %}{% endif %}
                 {% endfor %}
-                <option value="other">{{ t('fis.manual_option') }}</option>
+            {% endif %}
+            <select class="form-select" id="sevk_yeri_fabrika_select" onchange="toggleManualInput('sevk_yeri_fabrika')" required>
+                <option value="" disabled {% if not kopya_fis %}selected{% endif %}>{{ t('fis.select_fabrika') }}</option>
+                {% for f in fabrikalar %}
+                <option value="{{ f.firma_kodu }}" data-adi="{{ f.firma_adi }}" {% if copy_fab_code and f.firma_kodu == copy_fab_code %}selected{% endif %}>{{ f.firma_adi }} ({{ f.firma_kodu }})</option>
+                {% endfor %}
+                <option value="other" {% if kopya_fis and not ns.fabrika_tanimli %}selected{% endif %}>{{ t('fis.manual_option') }}</option>
             </select>
             <label for="sevk_yeri_fabrika_manual" class="visually-hidden">{{ t('fis.manual_fabrika_sr') }}</label>
             <input type="text" class="form-control mt-2 shadow-sm border-success" id="sevk_yeri_fabrika_manual"
-                   placeholder="{{ t('fis.manual_fabrika_placeholder') }}" style="display:none;">
+                   placeholder="{{ t('fis.manual_fabrika_placeholder') }}"
+                   style="display:{% if kopya_fis and not ns.fabrika_tanimli %}block{% else %}none{% endif %};"
+                   value="{% if kopya_fis and not ns.fabrika_tanimli %}{{ kopya_fis.sevk_yeri_fabrika }}{% endif %}">
         </div>
         <div class="col-md-6">
             <label for="sevk_yeri_fis_no" class="form-label">{{ t('fis.label_shipping_fis_no') }}</label>
@@ -50,7 +77,7 @@
         </div>
         <div class="col-12">
             <label for="fis_notes" class="form-label">{{ t('fis.label_notes') }}</label>
-            <textarea class="form-control" id="fis_notes" rows="2" placeholder="{{ t('fis.notes_placeholder') }}"></textarea>
+            <textarea class="form-control" id="fis_notes" rows="2" placeholder="{{ t('fis.notes_placeholder') }}">{{ kopya_fis.notes if kopya_fis else '' }}</textarea>
         </div>
     </div>
 </div>
@@ -65,6 +92,17 @@
     <div id="kalemlerContainer"></div>
     <div id="kalemUyari" class="text-muted text-center py-3" style="display:block;">
         <i class="bi bi-info-circle me-1" aria-hidden="true"></i> {{ t('fis.items_empty_hint') }}
+    </div>
+</div>
+
+<div class="fis-live-total-bar mb-3">
+    <div class="small text-muted fw-semibold">
+        <i class="bi bi-calculator me-1 text-success" aria-hidden="true"></i>
+        {{ t('fis.live_items_count') }}: <strong class="text-dark" id="fisCanliKalemSayisi">0</strong>
+    </div>
+    <div class="text-end">
+        <span class="small text-muted d-block">{{ t('fis.grand_total_label') }}</span>
+        <span class="fis-live-total-value" id="fisCanliToplam">0,00 ₺</span>
     </div>
 </div>
 
@@ -108,7 +146,8 @@
     "submitUrl": url_for('fis.yeni_fis_kaydet'),
     "isEdit": false,
     "editFisId": None,
-    "mevcutDetaylar": []
+    "mevcutDetaylar": kopya_detaylar,
+    "initialStockSummary": {"approvedCount": 0, "pendingCount": 0, "cariKodu": ""}
 } | tojson }}
 </script>
 <script src="{{ url_for('static', filename='js/fis_form.js') }}"></script>

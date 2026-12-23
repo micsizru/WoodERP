@@ -43,6 +43,8 @@ def sistem():
         active_tab=tab,
         audit_page=audit_page,
         audit_filters={"module": module, "action": action, "q": search},
+        audit_modules=AuditService.get_module_choices(),
+        audit_actions=AuditService.get_action_choices(),
         products=products,
         categories=URUN_KATEGORILERI,
         cap_options=cap_options,
@@ -126,6 +128,20 @@ def secenek_durum(option_id):
     return redirect(url_for("sistem.sistem", tab="anaveri"))
 
 
+@sistem_bp.route("/sistem/yedek/olustur", methods=["POST"])
+def yedek_olustur():
+    try:
+        res = BackupService.save_sqlite_backup_to_disk(tag="manual")
+        flash(t("flash.backup_saved_disk", name=res["filename"], size=res["size_kb"]), "success")
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except Exception:
+        db.session.rollback()
+        logging.error("Sunucuya yedek alma hatasi:", exc_info=True)
+        flash(t("flash.backup_error"), "danger")
+    return redirect(url_for("sistem.sistem", tab="yedek"))
+
+
 @sistem_bp.route("/sistem/yedek/indir")
 def yedek_indir():
     try:
@@ -166,7 +182,7 @@ def yedek_json():
 @sistem_bp.route("/sistem/yedek/yukle", methods=["POST"])
 def yedek_yukle():
     try:
-        res = BackupService.restore_sqlite_backup(request.files.get("backup_file"))
+        res = BackupService.restore_any_backup(request.files.get("backup_file"))
         flash(
             t("flash.restore_success", safety=res["safety_backup"] or "-"),
             "success",
@@ -177,4 +193,70 @@ def yedek_yukle():
         db.session.rollback()
         logging.error("Yedek geri yukleme hatasi:", exc_info=True)
         flash(t("flash.restore_error"), "danger")
+    return redirect(url_for("sistem.sistem", tab="yedek"))
+
+
+@sistem_bp.route("/sistem/yedek/yukle_json", methods=["POST"])
+def yedek_yukle_json():
+    try:
+        res = BackupService.restore_json_backup(request.files.get("json_backup_file"))
+        flash(
+            t("flash.restore_success", safety=res["safety_backup"] or "-"),
+            "success",
+        )
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except Exception:
+        db.session.rollback()
+        logging.error("JSON yedek geri yukleme hatasi:", exc_info=True)
+        flash(t("flash.restore_error"), "danger")
+    return redirect(url_for("sistem.sistem", tab="yedek"))
+
+
+@sistem_bp.route("/sistem/yedek/indir_kayitli/<filename>")
+def yedek_indir_kayitli(filename):
+    try:
+        data, safe_name = BackupService.get_saved_backup_bytes(filename)
+        return send_file(
+            io.BytesIO(data),
+            as_attachment=True,
+            download_name=safe_name,
+            mimetype="application/x-sqlite3",
+        )
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except Exception:
+        logging.error("Kayitli yedek indirme hatasi:", exc_info=True)
+        flash(t("flash.backup_error"), "danger")
+    return redirect(url_for("sistem.sistem", tab="yedek"))
+
+
+@sistem_bp.route("/sistem/yedek/yukle_kayitli/<filename>", methods=["POST"])
+def yedek_yukle_kayitli(filename):
+    try:
+        res = BackupService.restore_saved_backup(filename)
+        flash(
+            t("flash.restore_success", safety=res["safety_backup"] or "-"),
+            "success",
+        )
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except Exception:
+        db.session.rollback()
+        logging.error("Kayitli yedek geri yukleme hatasi:", exc_info=True)
+        flash(t("flash.restore_error"), "danger")
+    return redirect(url_for("sistem.sistem", tab="yedek"))
+
+
+@sistem_bp.route("/sistem/yedek/sil_kayitli/<filename>", methods=["POST"])
+def yedek_sil_kayitli(filename):
+    try:
+        deleted = BackupService.delete_saved_backup(filename)
+        flash(t("flash.saved_backup_deleted", name=deleted), "success")
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except Exception:
+        db.session.rollback()
+        logging.error("Kayitli yedek silme hatasi:", exc_info=True)
+        flash(t("flash.backup_delete_error"), "danger")
     return redirect(url_for("sistem.sistem", tab="yedek"))

@@ -79,12 +79,17 @@ def create_app(config_object="config.Config"):
 
     @app.context_processor
     def inject_globals():
+        from app.services.audit_service import AuditService
+
         return {
             "t": t,
             "t_domain": t_domain,
             "current_lang": get_current_lang(),
             "current_actor": get_current_actor(),
             "get_js_translations": get_js_translations,
+            "audit_module_label": AuditService.get_module_label,
+            "audit_action_label": AuditService.get_action_label,
+            "format_audit_changes": AuditService.format_changes_for_humans,
         }
 
     @app.before_request

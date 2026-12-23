@@ -24,7 +24,7 @@
 
     <table class="info-table">
         <tr>
-            <td class="info-label">{{ t('pdf.fis_no_colon') }}</td><td><strong>{{ fis.doc_no }}</strong> (#{{ fis.id }})</td>
+            <td class="info-label">{{ t('pdf.fis_no_colon') }}</td><td><strong>{{ fis.doc_no }}</strong></td>
             <td class="info-label">{{ t('pdf.date_colon') }}</td><td>{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
         </tr>
         <tr>
@@ -75,6 +75,6 @@
     {% endif %}
 
     <div class="footer">
-        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }} · {{ fis.created_by }}
+        {{ t('common.created_at') }}: {{ simdi.strftime('%d.%m.%Y %H:%M') }}
     </div>
 </div>

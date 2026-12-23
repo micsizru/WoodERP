@@ -456,7 +456,17 @@
         const baseUrl = format === "pdf" ? CFG.pdfUrl : CFG.excelUrl;
         const url = qs ? `${baseUrl}?${qs}` : baseUrl;
         if (format === "excel") indirExcelJS(url, btn);
-        else indirPDFJS(url, btn, `WoodERP_Rapor_${new Date().toISOString().slice(0, 10)}.pdf`);
+        else {
+            if (lastTotalRows > 500 && typeof window.globalConfirm === "function") {
+                window.globalConfirm(
+                    window.t("js.pdf_large_title"),
+                    window.t("js.pdf_large_msg", { count: lastTotalRows }),
+                    () => indirPDFJS(url, btn, `WoodERP_Rapor_${new Date().toISOString().slice(0, 10)}.pdf`)
+                );
+                return;
+            }
+            indirPDFJS(url, btn, `WoodERP_Rapor_${new Date().toISOString().slice(0, 10)}.pdf`);
+        }
     };
 
     async function indirPDFJS(url, btn, pdfFilename) {

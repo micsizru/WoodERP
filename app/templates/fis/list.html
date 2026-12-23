@@ -75,11 +75,42 @@
 </form>
 
 {% if fisler %}
+<form method="POST" action="{{ url_for('fis.fis_toplu_islem') }}" id="fisBulkForm" class="d-none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="arsiv" value="{{ 1 if arsiv_modu else 0 }}">
+    <input type="hidden" name="action" id="fisBulkAction" value="">
+    <div id="fisBulkIdsContainer"></div>
+</form>
+
+<div class="erp-bulk-bar d-none" id="fisBulkBar">
+    <div class="small fw-bold text-ma-dark">
+        <i class="bi bi-check2-square me-1 text-success" aria-hidden="true"></i>
+        <span id="fisSelectedCount">0</span> {{ t('common.selected_count_suffix') }}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-light border" id="fisBulkExcelBtn">
+            <i class="bi bi-file-earmark-excel-fill text-success me-1" aria-hidden="true"></i>{{ t('fis.bulk_excel_btn') }}
+        </button>
+        {% if arsiv_modu %}
+        <button type="button" class="btn btn-sm btn-success" id="fisBulkRestoreBtn">
+            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>{{ t('fis.bulk_restore_btn') }}
+        </button>
+        {% else %}
+        <button type="button" class="btn btn-sm btn-secondary" id="fisBulkArchiveBtn">
+            <i class="bi bi-archive-fill me-1" aria-hidden="true"></i>{{ t('fis.bulk_archive_btn') }}
+        </button>
+        {% endif %}
+    </div>
+</div>
+
 <div class="erp-panel">
     <div class="table-responsive">
-        <table class="table table-ma table-compact table-hover align-middle mb-0">
+        <table class="table table-ma table-compact table-hover table-mobile-cards align-middle mb-0">
             <thead>
                 <tr>
+                    <th scope="col" class="text-center" style="width:36px;">
+                        <input type="checkbox" class="form-check-input" id="fisSelectAll" aria-label="{{ t('common.select_all') }}">
+                    </th>
                     <th scope="col">{{ t('fis.doc_no') }}</th>
                     <th scope="col">{{ t('common.date') }}</th>
                     <th scope="col">{{ t('common.cari') }}</th>
@@ -95,12 +126,15 @@
                 {% for fis in fisler %}
                 {% set st = fis.stok_durumu %}
                 <tr>
-                    <td>
+                    <td class="text-center mobile-checkbox-cell">
+                        <input type="checkbox" class="form-check-input js-fis-check" value="{{ fis.id }}" aria-label="{{ fis.doc_no }}">
+                    </td>
+                    <td data-label="{{ t('fis.doc_no') }}">
                         <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="erp-doc-pill text-decoration-none">{{ fis.doc_no }}</a>
                         <div class="small text-muted">{{ fis.sevk_yeri_fis_no }}</div>
                     </td>
-                    <td class="text-nowrap">{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
-                    <td>
+                    <td data-label="{{ t('common.date') }}" class="text-nowrap">{{ fis.tarih.strftime('%d.%m.%Y') }}</td>
+                    <td data-label="{{ t('common.cari') }}">
                         {% if fis.cari_kodu %}
                         <a href="{{ url_for('kartlar.kart_detay', firma_kodu=fis.cari_kodu) }}" class="text-dark text-decoration-none fw-medium">{{ fis.guncel_sevk_eden_cari }}</a>
                         <div class="small text-muted">{{ fis.cari_kodu }}</div>
@@ -108,16 +142,16 @@
                         {{ fis.guncel_sevk_eden_cari }}
                         {% endif %}
                     </td>
-                    <td>
+                    <td data-label="{{ t('fis.col_fabrika') }}">
                         {{ fis.guncel_sevk_yeri_fabrika }}
                         {% if fis.fabrika_kodu %}<div class="small text-muted">{{ fis.fabrika_kodu }}</div>{% endif %}
                     </td>
-                    <td class="text-nowrap">{{ fis.plaka_no }}</td>
-                    <td class="text-center">
+                    <td data-label="{{ t('fis.label_plate') }}" class="text-nowrap">{{ fis.plaka_no }}</td>
+                    <td data-label="{{ t('fis.col_items') }}" class="text-center">
                         <span class="badge rounded-pill" style="background:var(--ma-primary);">{{ fis.kalem_sayisi }}</span>
                     </td>
-                    <td class="text-end fw-bold text-nowrap">{{ "{:,.2f}".format(fis.toplam_tutar) }} ₺</td>
-                    <td class="text-center">
+                    <td data-label="{{ t('fis.col_total') }}" class="text-end fw-bold text-nowrap">{{ "{:,.2f}".format(fis.toplam_tutar) }} ₺</td>
+                    <td data-label="{{ t('fis.col_status') }}" class="text-center">
                         {% if st == 'onaylandi' %}
                         <span class="badge bg-success-subtle text-success">{{ t('fis.status_onaylandi') }}</span>
                         {% elif st == 'bekliyor' %}
@@ -130,10 +164,13 @@
                         <span class="badge bg-light text-secondary border">{{ t('fis.status_stok_disi') }}</span>
                         {% endif %}
                     </td>
-                    <td class="text-center text-nowrap">
+                    <td class="text-center text-nowrap no-label">
                         <div class="d-inline-flex gap-1">
                             <a href="{{ url_for('fis.fis_detay', fis_id=fis.id) }}" class="btn btn-table-action btn-ma-accent" title="{{ t('fis.btn_detail') }}" aria-label="{{ t('fis.aria_detail', id=fis.id) }}">
                                 <i class="bi bi-eye-fill" aria-hidden="true"></i>
+                            </a>
+                            <a href="{{ url_for('fis.yeni_fis_formu', kopya=fis.id) }}" class="btn btn-table-action btn-light border text-success" title="{{ t('fis.btn_copy') }}" aria-label="{{ t('fis.btn_copy') }}">
+                                <i class="bi bi-copy" aria-hidden="true"></i>
                             </a>
                             <a href="{{ url_for('fis.fis_duzenle', fis_id=fis.id) }}" class="btn btn-table-action btn-ma-info-subtle" title="{{ t('common.edit') }}" aria-label="{{ t('fis.aria_edit', id=fis.id) }}">
                                 <i class="bi bi-pencil-square" aria-hidden="true"></i>
@@ -263,8 +300,9 @@
 {% block scripts %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script src="{{ url_for('static', filename='js/exports.js') }}"></script>
 <script>
-document.getElementById('silModal').addEventListener('show.bs.modal', function (e) {
+document.getElementById('silModal')?.addEventListener('show.bs.modal', function (e) {
     const btn = e.relatedTarget;
     const arsivForm = document.getElementById('arsivForm');
     if (arsivForm) arsivForm.action = btn.dataset.arsivUrl;
@@ -272,86 +310,59 @@ document.getElementById('silModal').addEventListener('show.bs.modal', function (
     document.getElementById('silModalFisNo').textContent = btn.dataset.fisId;
 });
 
-document.addEventListener("click", async function (e) {
-    const pdfBtn = e.target.closest(".js-fis-pdf");
-    if (pdfBtn) {
-        e.preventDefault();
-        const originalHtml = pdfBtn.innerHTML;
-        pdfBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${window.t('js.preparing')}`;
-        pdfBtn.disabled = true;
-        try {
-            const response = await fetch(pdfBtn.dataset.url);
-            if (!response.ok) throw new Error(window.t('js.server_error'));
-            const html = await response.text();
-            const container = document.getElementById('pdf-render-area');
-            container.innerHTML = html;
-            const element = container.querySelector('#fis-pdf-container') || container;
-            await html2pdf().set({
-                margin: 0.5,
-                filename: (pdfBtn.dataset.filename || 'Fis') + '.pdf',
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 3 },
-                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
-            }).from(element).save();
-            container.innerHTML = '';
-        } catch (err) {
-            alert(window.t('js.pdf_download_error'));
-        } finally {
-            pdfBtn.innerHTML = originalHtml;
-            pdfBtn.disabled = false;
+(function () {
+    const selectAll = document.getElementById("fisSelectAll");
+    const bulkBar = document.getElementById("fisBulkBar");
+    const countEl = document.getElementById("fisSelectedCount");
+    const checks = () => Array.from(document.querySelectorAll(".js-fis-check"));
+    const selectedIds = () => checks().filter(c => c.checked).map(c => c.value);
+
+    function syncBar() {
+        const ids = selectedIds();
+        if (countEl) countEl.textContent = String(ids.length);
+        if (bulkBar) bulkBar.classList.toggle("d-none", ids.length === 0);
+        if (selectAll) {
+            const all = checks();
+            selectAll.checked = all.length > 0 && ids.length === all.length;
         }
-        return;
     }
 
-    const excelBtn = e.target.closest(".js-fis-excel");
-    if (excelBtn) {
-        e.preventDefault();
-        const originalHtml = excelBtn.innerHTML;
-        excelBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${window.t('js.preparing')}`;
-        excelBtn.disabled = true;
-        try {
-            const response = await fetch(excelBtn.dataset.url);
-            if (!response.ok) throw new Error(window.t('js.server_error'));
-            const result = await response.json();
-            const workbook = new ExcelJS.Workbook();
-            const worksheet = workbook.addWorksheet(window.t('excel.sheet_fis_detail'));
-            worksheet.columns = [
-                { header: window.t('excel.col_fis_no'), key: "Fiş No", width: 18 },
-                { header: window.t('excel.col_date'), key: "Tarih", width: 14 },
-                { header: window.t('excel.col_cari'), key: "Sevk Eden Cari", width: 28 },
-                { header: window.t('excel.col_fabrika'), key: "Fabrika", width: 28 },
-                { header: window.t('excel.col_shipping_fis_no'), key: "Sevkiyat Fiş No", width: 18 },
-                { header: window.t('excel.col_plate'), key: "Plaka No", width: 14 },
-                { header: window.t('excel.col_wood_type'), key: "Ağaç Cinsi", width: 20 },
-                { header: window.t('excel.col_diameter'), key: "Çap", width: 12 },
-                { header: window.t('excel.col_quantity'), key: "Miktar", width: 12 },
-                { header: window.t('excel.col_unit'), key: "Birim", width: 10 },
-                { header: window.t('excel.col_unit_price'), key: "Birim Fiyat", width: 14 },
-                { header: window.t('excel.col_total_amount'), key: "Toplam Tutar", width: 15 }
-            ];
-            worksheet.addRows(result.data || []);
-            worksheet.getRow(1).eachCell((cell) => {
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E20' } };
-                cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-                cell.alignment = { horizontal: 'center' };
-            });
-            const buffer = await workbook.xlsx.writeBuffer();
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-            const downloadUrl = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = downloadUrl;
-            a.download = result.filename || "Fis.xlsx";
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(downloadUrl);
-        } catch (err) {
-            alert(window.t('js.excel_download_error'));
-        } finally {
-            excelBtn.innerHTML = originalHtml;
-            excelBtn.disabled = false;
-        }
+    selectAll?.addEventListener("change", function () {
+        checks().forEach(c => { c.checked = selectAll.checked; });
+        syncBar();
+    });
+    document.addEventListener("change", function (e) {
+        if (e.target.classList.contains("js-fis-check")) syncBar();
+    });
+
+    function submitBulk(action) {
+        const ids = selectedIds();
+        if (!ids.length) return;
+        const form = document.getElementById("fisBulkForm");
+        const container = document.getElementById("fisBulkIdsContainer");
+        document.getElementById("fisBulkAction").value = action;
+        container.innerHTML = ids.map(id => `<input type="hidden" name="fis_ids" value="${id}">`).join("");
+        form.submit();
     }
-});
+
+    document.getElementById("fisBulkArchiveBtn")?.addEventListener("click", function () {
+        const n = selectedIds().length;
+        globalConfirm(
+            window.t("js.bulk_archive_title"),
+            window.t("js.bulk_archive_msg", { count: n }),
+            () => submitBulk("archive")
+        );
+    });
+    document.getElementById("fisBulkRestoreBtn")?.addEventListener("click", function () {
+        submitBulk("restore");
+    });
+    document.getElementById("fisBulkExcelBtn")?.addEventListener("click", function () {
+        window.WoodExports.downloadSelectedFisExcel(
+            "{{ url_for('fis.fisler_secili_excel') }}",
+            selectedIds().map(Number),
+            this
+        );
+    });
+})();
 </script>
 {% endblock %}

@@ -51,7 +51,7 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_inventory') }}</div>
-                    <a class="erp-nav-link" data-ep="stoklar.stoklar" data-tab-exclude="gecmis" href="{{ url_for('stoklar.stoklar') }}">
+                    <a class="erp-nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}">
                         <i class="bi bi-box-seam-fill" aria-hidden="true"></i>
                         <span class="flex-grow-1">{{ t('nav.stoklar') }}</span>
                         {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
@@ -61,7 +61,7 @@
                         </span>
                         {% endif %}
                     </a>
-                    <a class="erp-nav-link" data-ep="stoklar.stoklar" data-tab="gecmis" href="{{ url_for('stoklar.stoklar', tab='gecmis') }}">
+                    <a class="erp-nav-link" data-ep="stoklar.stok_hareketleri" href="{{ url_for('stoklar.stok_hareketleri') }}">
                         <i class="bi bi-journal-text" aria-hidden="true"></i>
                         <span>{{ t('nav.ledger') }}</span>
                     </a>
@@ -103,11 +103,6 @@
                     </a>
                 </div>
             </nav>
-
-            <div class="erp-sidebar-footer d-flex align-items-center justify-content-between">
-                <span><i class="bi bi-database-check me-1 text-success" aria-hidden="true"></i> SQLite · WAL</span>
-                <span>v2.0</span>
-            </div>
         </aside>
 
         <!-- ─── Main Column ─── -->
@@ -217,8 +212,8 @@
                 </div>
             </header>
 
-            <!-- ─── Flash Messages ─── -->
-            <div class="toast-container-custom" aria-live="polite">
+            <!-- ─── Flash Messages & JS Toasts ─── -->
+            <div class="toast-container-custom" id="globalToastContainer" aria-live="polite">
                 {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                 {% for category, message in messages %}
@@ -236,9 +231,8 @@
                 {% block content %}{% endblock %}
             </main>
 
-            <footer class="erp-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <footer class="erp-footer">
                 <span><i class="bi bi-tree-fill text-success me-1" aria-hidden="true"></i> {{ t('nav.footer') }} &copy; 2026</span>
-                <span class="small text-muted">v2.0</span>
             </footer>
         </div>
     </div>
@@ -433,6 +427,31 @@
             const modal = bootstrap.Modal.getInstance(modalEl);
             if (modal) modal.hide();
         });
+
+        window.showToast = function (type, message) {
+            const container = document.getElementById("globalToastContainer");
+            if (!container) return;
+            const safeType = ["success", "danger", "warning", "info"].includes(type) ? type : "info";
+            const el = document.createElement("div");
+            el.className = `alert alert-${safeType} alert-dismissible fade show shadow-sm mb-2`;
+            el.setAttribute("role", "alert");
+            const textSpan = document.createElement("span");
+            textSpan.textContent = String(message ?? "");
+            const closeBtn = document.createElement("button");
+            closeBtn.type = "button";
+            closeBtn.className = "btn-close";
+            closeBtn.setAttribute("data-bs-dismiss", "alert");
+            closeBtn.setAttribute("aria-label", "{{ t('nav.close_alert_label') }}");
+            el.appendChild(textSpan);
+            el.appendChild(closeBtn);
+            container.appendChild(el);
+            setTimeout(function () {
+                if (el.parentNode) {
+                    el.classList.remove("show");
+                    setTimeout(() => el.remove(), 220);
+                }
+            }, 4500);
+        };
 
         document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) {
             new bootstrap.Popover(el, {

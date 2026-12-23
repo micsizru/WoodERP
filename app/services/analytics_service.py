@@ -80,10 +80,15 @@ class AnalyticsService:
         for s in stoklar:
             miktar = round_qty(s.miktar)
             effective_min = Decimal("0")
+            min_stock_unit_mismatch = False
             if s.min_stok is not None:
                 effective_min = round_qty(s.min_stok)
             elif s.product and s.product.min_stock_level is not None:
-                effective_min = round_qty(s.product.min_stock_level)
+                # Birim duyarli kontrol: Ton ile m3/Ster/Kg asla birbirine karsilastirilmaz.
+                if s.product.default_unit == s.birim:
+                    effective_min = round_qty(s.product.min_stock_level)
+                elif round_qty(s.product.min_stock_level) > 0:
+                    min_stock_unit_mismatch = True
 
             cikis_30 = tuketim_map.get((s.cari_kodu, s.kalem, s.birim), Decimal("0"))
             daily_rate = cikis_30 / Decimal("30") if cikis_30 > 0 else Decimal("0")
@@ -115,6 +120,8 @@ class AnalyticsService:
                     "birim_label": t_domain("unit", s.birim),
                     "miktar": float(miktar),
                     "min_stok": float(effective_min),
+                    "min_stock_unit_mismatch": min_stock_unit_mismatch,
+                    "default_unit": s.product.default_unit if s.product else s.birim,
                     "daily_rate": round(float(daily_rate), 2),
                     "cikis_30": float(cikis_30),
                     "incoming": float(incoming),
@@ -216,19 +223,28 @@ class AnalyticsService:
 
         raw_rows = q.all()
 
+        # N+1 onleme: tum partner kodlarini tek sorguda cek
+        partner_codes: set[str] = set()
+        if dimension == "cari":
+            partner_codes = {r.partner_code for r in raw_rows if r.partner_code != "MANUEL"}
+        elif dimension == "fabrika":
+            partner_codes = {r.factory_code for r in raw_rows if r.factory_code != "MANUEL"}
+        partner_name_map: dict[str, str] = {}
+        if partner_codes:
+            partners = Partner.query.filter(Partner.firma_kodu.in_(partner_codes)).all()
+            partner_name_map = {p.firma_kodu: p.firma_adi for p in partners}
+
         # Partner kodu ile ayni firmayi tekille (isim guncelleme varsa bile tek satir)
         merged: dict[str, dict] = {}
         for r in raw_rows:
             vol = round_money(r.volume or 0)
             if dimension == "cari":
                 key = r.partner_code if r.partner_code != "MANUEL" else r.partner_name
-                p = Partner.query.filter_by(firma_kodu=r.partner_code).first() if r.partner_code != "MANUEL" else None
-                label = p.firma_adi if p else r.partner_name
+                label = partner_name_map.get(r.partner_code, r.partner_name) if r.partner_code != "MANUEL" else r.partner_name
                 code = r.partner_code
             elif dimension == "fabrika":
                 key = r.factory_code if r.factory_code != "MANUEL" else r.factory_name
-                p = Partner.query.filter_by(firma_kodu=r.factory_code).first() if r.factory_code != "MANUEL" else None
-                label = p.firma_adi if p else r.factory_name
+                label = partner_name_map.get(r.factory_code, r.factory_name) if r.factory_code != "MANUEL" else r.factory_name
                 code = r.factory_code
             else:
                 key = r.product

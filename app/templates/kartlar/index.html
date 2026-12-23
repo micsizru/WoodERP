@@ -4,15 +4,22 @@
 {% block content %}
 <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h1 class="h2"><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>{{ t('kartlar.header') }}</h1>
-    <div class="btn-group" role="group">
-        <a href="{{ url_for('kartlar.kartlar', tab=active_tab, arsiv=0, q=search) }}"
-           class="btn btn-sm {% if not arsiv_modu %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">
-            {{ t('kartlar.active_filter') }}
-        </a>
-        <a href="{{ url_for('kartlar.kartlar', tab=active_tab, arsiv=1, q=search) }}"
-           class="btn btn-sm {% if arsiv_modu %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">
-            <i class="bi bi-archive me-1" aria-hidden="true"></i>{{ t('kartlar.archive_filter', count=arsiv_sayisi) }}
-        </a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if not arsiv_modu %}
+        <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#importKartModal">
+            <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i>{{ t('common.excel_import') }}
+        </button>
+        {% endif %}
+        <div class="btn-group" role="group">
+            <a href="{{ url_for('kartlar.kartlar', tab=active_tab, arsiv=0, q=search) }}"
+               class="btn btn-sm {% if not arsiv_modu %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">
+                {{ t('kartlar.active_filter') }}
+            </a>
+            <a href="{{ url_for('kartlar.kartlar', tab=active_tab, arsiv=1, q=search) }}"
+               class="btn btn-sm {% if arsiv_modu %}btn-ma-primary{% else %}btn-ma-outline{% endif %}">
+                <i class="bi bi-archive me-1" aria-hidden="true"></i>{{ t('kartlar.archive_filter', count=arsiv_sayisi) }}
+            </a>
+        </div>
     </div>
 </div>
 
@@ -341,10 +348,105 @@
         </div>
     </div>
 </div>
+<!-- Excel'den Cari / Fabrika Yükleme Modali -->
+<div class="modal fade" id="importKartModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-ma-primary text-white border-0">
+                <h3 class="modal-title h5 fw-bold"><i class="bi bi-file-earmark-excel-fill me-2" aria-hidden="true"></i>{{ t('kartlar.import_modal_title') }}</h3>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="small text-muted mb-3">{{ t('kartlar.import_modal_desc') }}</p>
+                <div class="mb-3">
+                    <label for="importKartTur" class="form-label small fw-bold">{{ t('kartlar.import_type_label') }}</label>
+                    <select id="importKartTur" class="form-select form-select-sm">
+                        <option value="cari" {% if active_tab == 'cari' %}selected{% endif %}>{{ t('common.cari') }}</option>
+                        <option value="fabrika" {% if active_tab == 'fabrika' %}selected{% endif %}>{{ t('common.fabrika') }}</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <button type="button" class="btn btn-outline-success btn-sm" id="btnKartTemplate">
+                        <i class="bi bi-download me-1" aria-hidden="true"></i>{{ t('common.download_template') }}
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <label for="importKartFile" class="form-label small fw-bold">{{ t('common.choose_excel_file') }}</label>
+                    <input type="file" id="importKartFile" class="form-control form-control-sm" accept=".xlsx,.csv">
+                </div>
+                <div id="importKartStatus" class="small"></div>
+            </div>
+            <div class="modal-footer border-0 p-4 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ t('common.close') }}</button>
+                <button type="button" class="btn btn-ma-primary" id="btnImportKartRun">
+                    <i class="bi bi-upload me-1" aria-hidden="true"></i>{{ t('common.start_import') }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script src="{{ url_for('static', filename='js/exports.js') }}"></script>
 <script>
+document.getElementById('btnKartTemplate')?.addEventListener('click', () => {
+    window.WoodExports.downloadTemplate(
+        'WoodERP_Kartlar_Sablon.xlsx',
+        'Kartlar',
+        ['Firma Adı', 'Vergi Dairesi', 'Vergi Numarası', 'Telefon', 'E-posta', 'Adres', 'Not'],
+        [{ 'Firma Adı': 'Örnek Orman Kooperatifi', 'Vergi Dairesi': 'Karabük', 'Vergi Numarası': '1234567890', 'Telefon': '0555 000 00 00', 'E-posta': '', 'Adres': 'Karabük', 'Not': '' }]
+    );
+});
+
+document.getElementById('btnImportKartRun')?.addEventListener('click', async function () {
+    const fileEl = document.getElementById('importKartFile');
+    const statusEl = document.getElementById('importKartStatus');
+    const tur = document.getElementById('importKartTur')?.value || 'cari';
+    if (!fileEl?.files?.length) {
+        statusEl.innerHTML = `<div class="alert alert-warning py-2 mb-0">${window.t('js.choose_file_first')}</div>`;
+        return;
+    }
+    const btn = this;
+    btn.disabled = true;
+    statusEl.textContent = window.t('js.preparing');
+    try {
+        const rows = await window.WoodExports.readSpreadsheetRows(fileEl.files[0], {
+            firma_adi: ['firmaadı', 'firmaadi', 'ad', 'isim', 'şirket', 'sirket', 'название', 'фирма'],
+            vergi_dairesi: ['vergidairesi', 'vd', 'налоговая'],
+            vergi_numarasi: ['verginumarası', 'verginumarasi', 'vergino', 'vn', 'инн'],
+            telefon_no: ['telefon', 'tel', 'phone', 'телефон'],
+            e_posta: ['eposta', 'email', 'mail', 'почта'],
+            firma_adres: ['adres', 'address', 'адрес'],
+            notes: ['not', 'notlar', 'açıklama', 'примечание'],
+        });
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const res = await fetch("{{ url_for('kartlar.import_kartlar') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify({ tur, rows }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            statusEl.innerHTML = `<div class="alert alert-danger py-2 mb-0">${data.mesaj || window.t('js.op_error')}</div>`;
+            return;
+        }
+        const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        let html = `<div class="alert alert-success py-2 mb-2">${esc(window.t('js.kart_import_done', { created: data.created, skipped: (data.skipped || []).length }))}</div>`;
+        if (data.errors && data.errors.length) {
+            html += `<div class="alert alert-warning py-2 mb-0">${data.errors.slice(0, 5).map(e => `Satır ${esc(e.row)}: ${esc(e.reason)}`).join('<br>')}</div>`;
+        }
+        statusEl.innerHTML = html;
+        if (data.created) {
+            setTimeout(() => window.location.reload(), 1200);
+        }
+    } catch (_) {
+        statusEl.innerHTML = `<div class="alert alert-danger py-2 mb-0">${window.t('js.excel_read_error')}</div>`;
+    } finally {
+        btn.disabled = false;
+    }
+});
 document.getElementById('duzenleModal').addEventListener('show.bs.modal', function (e) {
     const btn = e.relatedTarget;
     document.getElementById('duzenleForm').action = `/kart_duzenle/${btn.dataset.tur}/${btn.dataset.kod}`;

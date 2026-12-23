@@ -2,7 +2,7 @@ from collections import Counter
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from sqlalchemy.orm import joinedload
-from app.exceptions import EntityNotFoundError, ValidationError
+from app.exceptions import DuplicateReceiptError, EntityNotFoundError, ValidationError
 from app.extensions import db
 from app.i18n import t
 from app.models import Fis, FisDetayi, MevcutStok, Partner, Product, StokBildirim
@@ -173,8 +173,47 @@ class FisService:
         return q.order_by(Fis.id.desc()).first()
 
     @staticmethod
+    def _ensure_not_duplicate_receipt(
+        sevk_yeri_fis_no: str,
+        fabrika_kodu: str | None,
+        confirm_duplicate: bool,
+        exclude_fis_id: int | None = None,
+    ) -> None:
+        if confirm_duplicate:
+            return
+        mevcut = FisService.find_duplicate_receipt_no(
+            sevk_yeri_fis_no,
+            fabrika_kodu=fabrika_kodu,
+            exclude_fis_id=exclude_fis_id,
+        )
+        if mevcut:
+            existing = {
+                "doc_no": mevcut.doc_no,
+                "fis_id": mevcut.id,
+                "tarih": mevcut.tarih.strftime("%d.%m.%Y"),
+                "cari": mevcut.guncel_sevk_eden_cari,
+                "fabrika": mevcut.guncel_sevk_yeri_fabrika,
+                "sevk_yeri_fis_no": mevcut.sevk_yeri_fis_no,
+            }
+            raise DuplicateReceiptError(
+                t(
+                    "validation.duplicate_receipt_confirm",
+                    doc_no=existing["doc_no"],
+                    date=existing["tarih"],
+                    cari=existing["cari"],
+                ),
+                existing=existing,
+            )
+
+    @staticmethod
     def create_fis(veri) -> int:
         parsed = FisService._validate_and_parse_fis_payload(veri)
+        confirm_dup = bool(veri.get("confirm_duplicate", False)) if isinstance(veri, dict) else False
+        FisService._ensure_not_duplicate_receipt(
+            parsed["sevk_yeri_fis_no"],
+            parsed["fabrika_kodu"],
+            confirm_duplicate=confirm_dup,
+        )
         doc_no = SequenceService.next_code("FIS")
 
         yeni_fis = Fis(
@@ -331,6 +370,13 @@ class FisService:
             raise EntityNotFoundError(t("validation.fis_not_found"))
 
         parsed = FisService._validate_and_parse_fis_payload(veri)
+        confirm_dup = bool(veri.get("confirm_duplicate", False)) if isinstance(veri, dict) else False
+        FisService._ensure_not_duplicate_receipt(
+            parsed["sevk_yeri_fis_no"],
+            parsed["fabrika_kodu"],
+            confirm_duplicate=confirm_dup,
+            exclude_fis_id=fis_id,
+        )
         eski_cari_kodu = fis.cari_kodu
         eski_ozet = {
             "tarih": fis.tarih,
@@ -444,6 +490,37 @@ class FisService:
         )
         db.session.delete(fis)
         db.session.commit()
+
+    @staticmethod
+    def bulk_archive_or_restore(ids: list[int], archive: bool = True) -> int:
+        """Secilen fisleri tek islemde toplu arsivler veya arsivden geri yukler."""
+        clean_ids = [int(i) for i in (ids or []) if str(i).isdigit()]
+        if not clean_ids:
+            raise ValidationError(t("validation.select_at_least_one"))
+
+        targets = Fis.query.filter(Fis.id.in_(clean_ids)).all()
+        changed = 0
+        for fis in targets:
+            target_active = not archive
+            if fis.aktif_mi != target_active:
+                fis.aktif_mi = target_active
+                changed += 1
+
+        if changed > 0:
+            AuditService.log(
+                module="fis",
+                action="bulk_archive" if archive else "bulk_restore",
+                entity_type="Fis",
+                entity_id="BULK",
+                summary=(
+                    f"{changed} adet fiş toplu arşivlendi"
+                    if archive
+                    else f"{changed} adet fiş arşivden toplu geri yüklendi"
+                ),
+                changes={"count": changed},
+            )
+            db.session.commit()
+        return changed
 
     @staticmethod
     def list_fis_paginated(

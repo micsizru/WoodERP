@@ -16,9 +16,12 @@
         <a href="{{ url_for('analiz.analiz') }}" class="btn btn-ma-outline btn-sm px-3">
             <i class="bi bi-pie-chart-fill me-1" aria-hidden="true"></i> {{ t('dashboard.btn_analysis') }}
         </a>
-        <a href="{{ url_for('sistem.yedek_indir') }}" class="btn btn-light border btn-sm px-3 d-inline-flex align-items-center justify-content-center">
-            <i class="bi bi-download me-1" aria-hidden="true"></i> {{ t('dashboard.btn_backup') }}
-        </a>
+        <form method="POST" action="{{ url_for('sistem.yedek_olustur') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-light border btn-sm px-3 d-inline-flex align-items-center justify-content-center">
+                <i class="bi bi-hdd-fill me-1 text-success" aria-hidden="true"></i> {{ t('dashboard.btn_backup') }}
+            </button>
+        </form>
     </div>
 </div>
 

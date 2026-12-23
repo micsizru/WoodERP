@@ -81,25 +81,33 @@ class NotificationService:
 
     @staticmethod
     def _count_critical_stocks() -> int:
-        rows = (
-            db.session.query(
-                MevcutStok.miktar,
-                MevcutStok.min_stok,
-                Product.min_stock_level,
-            )
-            .outerjoin(Product, MevcutStok.product_id == Product.id)
-            .all()
+        # Tek SQL sorgusunda birim duyarli kritik stok sayisi:
+        # Urun varsayilan esigi yalnizca ayni birimdeki stok satirina uygulanir (Ton vs m3 karismaz!).
+        from sqlalchemy import case, func
+
+        effective_min = case(
+            (MevcutStok.min_stok.isnot(None), MevcutStok.min_stok),
+            (Product.default_unit == MevcutStok.birim, func.coalesce(Product.min_stock_level, 0)),
+            else_=0,
         )
-        crit = 0
-        for miktar, min_stok, prod_min in rows:
-            effective_min = min_stok if min_stok is not None else (prod_min or 0)
-            if miktar <= 0 or (effective_min and effective_min > 0 and miktar < effective_min):
-                crit += 1
-        return crit
+        return int(
+            db.session.query(func.count(MevcutStok.id))
+            .outerjoin(Product, MevcutStok.product_id == Product.id)
+            .filter(
+                db.or_(
+                    MevcutStok.miktar <= 0,
+                    db.and_(effective_min > 0, MevcutStok.miktar < effective_min),
+                )
+            )
+            .scalar()
+            or 0
+        )
 
     @staticmethod
     def sync_system_notifications() -> int:
         """Tum genel bildirim saglayicilarini esitler; her kaynak en fazla 1 kayit uretir."""
+        from app.services.backup_service import BackupService
+
         bugun = istanbul_today()
         actor = get_current_actor()
         dirty = False
@@ -118,7 +126,7 @@ class NotificationService:
             recipient=actor,
         )
 
-        # 2) Kritik seviyedeki stok kalemleri: tek ozet bildirim
+        # 2) Kritik seviyedeki stok kalemleri (birim duyarli SQL): tek ozet bildirim
         critical_count = NotificationService._count_critical_stocks()
         dirty |= NotificationService._upsert_digest(
             key="critical_stock_alert",
@@ -149,15 +157,48 @@ class NotificationService:
             recipient=actor,
         )
 
+        # 4) Yedek hatirlatmasi: dosya tabanli veritabaninda hic yedek yoksa veya 7+ gun eskiyse uyar
+        if BackupService.get_db_path() is not None:
+            binfo = BackupService.get_last_backup_info()
+            if binfo["stale"]:
+                msg_key = (
+                    "notif.backup_stale_msg"
+                    if binfo["has_backup"]
+                    else "notif.backup_never_msg"
+                )
+                params = {"days": binfo["days_ago"]} if binfo["has_backup"] else {}
+                dirty |= NotificationService._upsert_digest(
+                    key="backup_reminder",
+                    count=1,
+                    category="system",
+                    severity="warning",
+                    title_key="notif.backup_reminder_title",
+                    message_key=msg_key,
+                    link_url="/sistem?tab=yedek",
+                    params=params,
+                    recipient=actor,
+                )
+            else:
+                dirty |= NotificationService._upsert_digest(
+                    key="backup_reminder",
+                    count=0,
+                    category="system",
+                    severity="warning",
+                    title_key="notif.backup_reminder_title",
+                    message_key="notif.backup_never_msg",
+                    link_url="/sistem?tab=yedek",
+                    recipient=actor,
+                )
+
         if dirty:
             db.session.commit()
         return pending_count
 
     @staticmethod
-    def get_header_payload(limit: int = 10) -> tuple[int, list[dict]]:
-        """Ust bar zili icin (okunmamis_sayisi, bicimlendirilmis_liste) dondurur."""
+    def get_header_bundle(limit: int = 10) -> tuple[int, int, list[dict]]:
+        """Tek geciste (bekleyen_stok_sayisi, okunmamis_bildirim_sayisi, liste) dondurur."""
         actor = get_current_actor()
-        NotificationService.sync_system_notifications()
+        pending_count = NotificationService.sync_system_notifications()
 
         base_q = SystemNotification.query.filter(
             SystemNotification.is_active.is_(True),
@@ -178,7 +219,7 @@ class NotificationService:
             "stock": ("bi-box-seam-fill", "#fff3e0", "#e65100"),
             "analytics": ("bi-exclamation-triangle-fill", "#ffebee", "#c62828"),
             "delivery": ("bi-calendar-event-fill", "#e3f2fd", "#1565c0"),
-            "system": ("bi-info-circle-fill", "#e8f5e9", "#1b5e20"),
+            "system": ("bi-shield-exclamation", "#fff8e1", "#e65100"),
             "audit": ("bi-clock-history", "#ede7f6", "#4527a0"),
         }
 
@@ -198,6 +239,12 @@ class NotificationService:
                     "updated_at": r.updated_at,
                 }
             )
+        return pending_count, unread_count, items
+
+    @staticmethod
+    def get_header_payload(limit: int = 10) -> tuple[int, list[dict]]:
+        """Ust bar zili icin (okunmamis_sayisi, bicimlendirilmis_liste) dondurur."""
+        _, unread_count, items = NotificationService.get_header_bundle(limit=limit)
         return unread_count, items
 
     @staticmethod

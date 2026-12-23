@@ -295,3 +295,66 @@ class KartlarService:
             summary=f"Arşivli kart geri yüklendi: {kart.firma_adi} ({firma_kodu})",
         )
         db.session.commit()
+
+    @staticmethod
+    def bulk_import_partners(tur: str, rows: list) -> dict:
+        """Excel'den gelen cari/fabrika listesini satir bazli dogrulayarak toplu ekler."""
+        _validate_tur(tur)
+        if not isinstance(rows, list) or not rows:
+            raise ValidationError(t("validation.import_empty"))
+
+        existing_names = {
+            p.firma_adi.strip().lower()
+            for p in Partner.query.filter_by(partner_type=tur, aktif_mi=True).all()
+        }
+        series_key = "CARI" if tur == "cari" else "FABRIKA"
+        created_codes: list[str] = []
+        skipped: list[dict] = []
+        errors: list[dict] = []
+
+        for idx, row in enumerate(rows, start=1):
+            if not isinstance(row, dict):
+                errors.append({"row": idx, "reason": t("validation.invalid_json_body")})
+                continue
+            firma_adi = str(row.get("firma_adi") or "").strip()
+            if not firma_adi:
+                errors.append({"row": idx, "reason": t("validation.required", field=t("validation.field_company_name"))})
+                continue
+            if firma_adi.lower() in existing_names:
+                skipped.append({"row": idx, "name": firma_adi, "reason": t("validation.duplicate_company", name=firma_adi)})
+                continue
+
+            code = SequenceService.next_code(series_key)
+            partner = Partner(
+                firma_kodu=code,
+                partner_type=tur,
+                firma_adi=firma_adi,
+                vergi_dairesi=str(row.get("vergi_dairesi") or "").strip() or None,
+                vergi_numarasi=str(row.get("vergi_numarasi") or "").strip() or None,
+                firma_adres=str(row.get("firma_adres") or "").strip() or None,
+                e_posta=str(row.get("e_posta") or "").strip() or None,
+                telefon_no=str(row.get("telefon_no") or "").strip() or None,
+                notes=str(row.get("notes") or "").strip() or None,
+                aktif_mi=True,
+            )
+            db.session.add(partner)
+            existing_names.add(firma_adi.lower())
+            created_codes.append(code)
+
+        if created_codes:
+            AuditService.log(
+                module="partner",
+                action="import",
+                entity_type="Partner",
+                entity_id=f"{tur.upper()}-IMPORT",
+                summary=f"Excel'den {len(created_codes)} adet {'cari' if tur == 'cari' else 'fabrika'} kartı aktarıldı",
+                changes={"created": len(created_codes), "skipped": len(skipped), "partner_type": tur},
+            )
+            db.session.commit()
+
+        return {
+            "created": len(created_codes),
+            "created_codes": created_codes,
+            "skipped": skipped,
+            "errors": errors,
+        }

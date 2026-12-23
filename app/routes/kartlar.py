@@ -1,5 +1,5 @@
 import logging
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 from app.exceptions import EntityNotFoundError, ValidationError
 from app.extensions import db
@@ -106,3 +106,19 @@ def kart_geri_yukle(tur, firma_kodu):
         logging.error("Kart geri yukleme DB hatasi (%s/%s):", tur, firma_kodu, exc_info=True)
         flash(t("flash.kart_update_db_error"), "danger")
     return redirect(url_for("kartlar.kartlar", tab=tur if tur in ("cari", "fabrika") else "cari", arsiv=1))
+
+
+@kartlar_bp.route("/api/import/kartlar", methods=["POST"])
+def import_kartlar():
+    try:
+        body = request.get_json(silent=True) or {}
+        tur = (body.get("tur") or "cari").strip()
+        res = KartlarService.bulk_import_partners(tur, body.get("rows") or [])
+        return jsonify({"durum": "basarili", **res})
+    except ValidationError as e:
+        db.session.rollback()
+        return jsonify({"durum": "hata", "mesaj": str(e)}), 400
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.error("Toplu kart aktarim DB hatasi:", exc_info=True)
+        return jsonify({"durum": "hata", "mesaj": t("api.db_save_error")}), 500

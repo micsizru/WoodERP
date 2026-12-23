@@ -12,6 +12,16 @@
     </a>
 </div>
 
+{% if initial_stock_summary.approvedCount > 0 %}
+<div class="alert alert-warning d-flex align-items-start gap-2 rounded-3 mb-3 border-warning" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+    <div class="small">
+        <strong>{{ t('fis.edit_stock_warning_title') }}</strong><br>
+        {{ t('fis.edit_stock_warning_desc', count=initial_stock_summary.approvedCount) }}
+    </div>
+</div>
+{% endif %}
+
 <div class="form-section">
     <h2 class="form-section-title h5"><i class="bi bi-truck me-2" aria-hidden="true"></i>{{ t('fis.truck_info_title') }}</h2>
     <div class="row g-3">
@@ -85,6 +95,17 @@
     </div>
 </div>
 
+<div class="fis-live-total-bar mb-3">
+    <div class="small text-muted fw-semibold">
+        <i class="bi bi-calculator me-1 text-success" aria-hidden="true"></i>
+        {{ t('fis.live_items_count') }}: <strong class="text-dark" id="fisCanliKalemSayisi">0</strong>
+    </div>
+    <div class="text-end">
+        <span class="small text-muted d-block">{{ t('fis.grand_total_label') }}</span>
+        <span class="fis-live-total-value" id="fisCanliToplam">0,00 ₺</span>
+    </div>
+</div>
+
 <div class="d-grid gap-2 mb-4">
     <button type="button" class="btn btn-ma-primary btn-lg" id="btnKaydet" onclick="fisKaydet()">
         <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> {{ t('common.save_changes') }}
@@ -125,7 +146,8 @@
     "submitUrl": url_for('fis.fis_duzenle', fis_id=fis.id),
     "isEdit": true,
     "editFisId": fis.id,
-    "mevcutDetaylar": detaylar_list
+    "mevcutDetaylar": detaylar_list,
+    "initialStockSummary": initial_stock_summary
 } | tojson }}
 </script>
 <script src="{{ url_for('static', filename='js/fis_form.js') }}"></script>

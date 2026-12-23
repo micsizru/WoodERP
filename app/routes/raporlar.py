@@ -62,10 +62,10 @@ def raporlar():
     )
 
     try:
-        report_view = ReportService.get_report_view(request.args, partner_name_map=partner_name_map)
+        report_view = ReportService.get_builder_context(request.args, partner_name_map=partner_name_map)
     except ValidationError as exc:
         flash(str(exc), "warning")
-        report_view = ReportService.get_report_view({}, partner_name_map=partner_name_map)
+        report_view = ReportService.get_builder_context({}, partner_name_map=partner_name_map)
 
     return render_template(
         "raporlar/index.html",

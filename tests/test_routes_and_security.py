@@ -5,7 +5,7 @@ def test_pages_render_with_h1_and_health_check(client):
         "/fisleri_goruntule",
         "/kartlar",
         "/stoklar",
-        "/stoklar?tab=gecmis",
+        "/stok_hareketleri",
         "/raporlar",
         "/analiz",
         "/sistem?tab=audit",
@@ -18,6 +18,19 @@ def test_pages_render_with_h1_and_health_check(client):
         assert res.status_code == 200, f"{route} returned {res.status_code}"
         html = res.get_data(as_text=True)
         assert "<h1" in html, f"{route} missing <h1>"
+
+    # Eski /stoklar?tab=gecmis linki yeni bagimsiz /stok_hareketleri sayfasina yonlendirilmeli
+    old = client.get("/stoklar?tab=gecmis", follow_redirects=False)
+    assert old.status_code == 302
+    assert "/stok_hareketleri" in old.headers["Location"]
+
+    # /stoklar sayfasinda artik 4. gecmis sekmesi olmamali
+    stok_html = client.get("/stoklar").get_data(as_text=True)
+    assert 'id="gecmis-tab"' not in stok_html
+
+    # /sistem?tab=yedek tek bir birlesik geri yukleme panelinde .db ve .json kabul etmeli
+    yedek_html = client.get("/sistem?tab=yedek").get_data(as_text=True)
+    assert 'accept=".db,.json"' in yedek_html
 
     health = client.get("/health")
     assert health.status_code == 200

@@ -45,16 +45,16 @@
         <div class="col-6 col-md-3">
             <select name="module" class="form-select form-select-sm">
                 <option value="">{{ t('sistem.filter_all_modules') }}</option>
-                {% for m in ['fis', 'partner', 'stock', 'master_data', 'system'] %}
-                <option value="{{ m }}" {% if audit_filters.module == m %}selected{% endif %}>{{ m }}</option>
+                {% for code, label in audit_modules %}
+                <option value="{{ code }}" {% if audit_filters.module == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
         </div>
         <div class="col-6 col-md-2">
             <select name="action" class="form-select form-select-sm">
                 <option value="">{{ t('sistem.filter_all_actions') }}</option>
-                {% for a in ['create', 'update', 'archive', 'restore', 'delete', 'approve', 'reject', 'backup', 'restore_db'] %}
-                <option value="{{ a }}" {% if audit_filters.action == a %}selected{% endif %}>{{ a }}</option>
+                {% for code, label in audit_actions %}
+                <option value="{{ code }}" {% if audit_filters.action == code %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -68,7 +68,7 @@
 <div class="erp-panel">
     {% if audit_page.items %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
+        <table class="table table-hover table-mobile-cards align-middle mb-0 small">
             <thead class="table-light">
                 <tr>
                     <th class="ps-3">{{ t('sistem.col_time') }}</th>
@@ -82,25 +82,54 @@
             </thead>
             <tbody>
                 {% for log in audit_page.items %}
+                {% set human_rows = format_audit_changes(log.changes_json) %}
                 <tr>
-                    <td class="ps-3 text-nowrap">{{ log.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
-                    <td><span class="badge bg-success-subtle text-success">{{ log.actor }}</span></td>
-                    <td><span class="badge bg-light text-dark border">{{ log.module }}</span></td>
-                    <td><span class="badge bg-secondary-subtle text-dark">{{ log.action }}</span></td>
-                    <td><span class="erp-doc-pill">{{ log.entity_id }}</span></td>
-                    <td>{{ log.summary }}</td>
-                    <td class="text-center pe-3">
-                        {% if log.changes_json %}
-                        <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#diff-{{ log.id }}">
-                            <i class="bi bi-braces" aria-hidden="true"></i>
+                    <td data-label="{{ t('sistem.col_time') }}" class="ps-3 text-nowrap">{{ log.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                    <td data-label="{{ t('sistem.col_actor') }}"><span class="badge bg-success-subtle text-success">{{ log.actor }}</span></td>
+                    <td data-label="{{ t('sistem.col_module') }}"><span class="badge bg-light text-dark border">{{ audit_module_label(log.module) }}</span></td>
+                    <td data-label="{{ t('sistem.col_action') }}"><span class="badge bg-secondary-subtle text-dark">{{ audit_action_label(log.action) }}</span></td>
+                    <td data-label="{{ t('sistem.col_entity') }}"><span class="erp-doc-pill">{{ log.entity_id }}</span></td>
+                    <td data-label="{{ t('sistem.col_summary') }}">{{ log.summary }}</td>
+                    <td data-label="{{ t('sistem.col_detail') }}" class="text-center pe-3">
+                        {% if human_rows %}
+                        <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#diff-{{ log.id }}" title="{{ t('sistem.col_detail') }}">
+                            <i class="bi bi-eye me-1" aria-hidden="true"></i>{{ t('sistem.show_detail_btn') }}
                         </button>
-                        {% else %}-{% endif %}
+                        {% else %}—{% endif %}
                     </td>
                 </tr>
-                {% if log.changes_json %}
+                {% if human_rows %}
                 <tr class="collapse" id="diff-{{ log.id }}">
                     <td colspan="7" class="bg-light p-3">
-                        <pre class="erp-diff-pre">{{ log.changes_json }}</pre>
+                        <div class="audit-diff-table">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ t('audit.col_field') }}</th>
+                                        {% if human_rows|selectattr('is_diff')|list %}
+                                        <th>{{ t('audit.col_old') }}</th>
+                                        <th>{{ t('audit.col_new') }}</th>
+                                        {% else %}
+                                        <th>{{ t('audit.col_value') }}</th>
+                                        {% endif %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% set has_diff = human_rows|selectattr('is_diff')|list|length > 0 %}
+                                    {% for r in human_rows %}
+                                    <tr>
+                                        <td class="fw-semibold text-ma-dark">{{ r.field }}</td>
+                                        {% if has_diff %}
+                                        <td class="text-muted">{{ r.old if r.old is not none else '—' }}</td>
+                                        <td class="fw-semibold text-success">{{ r.new }}</td>
+                                        {% else %}
+                                        <td>{{ r.new }}</td>
+                                        {% endif %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
                     </td>
                 </tr>
                 {% endif %}
@@ -134,7 +163,7 @@
         </button>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
+        <table class="table table-hover table-mobile-cards align-middle mb-0 small">
             <thead class="table-light">
                 <tr>
                     <th class="ps-3">{{ t('sistem.col_code') }}</th>
@@ -151,17 +180,17 @@
                 {% for p in products %}
                 {% set p_label = t_domain('wood', p.name) %}
                 <tr class="{% if not p.is_active %}table-light text-muted{% endif %}">
-                    <td class="ps-3"><span class="erp-doc-pill">{{ p.code }}</span></td>
-                    <td class="fw-semibold">{{ p_label }}{% if p_label != p.name %} <small class="text-muted">({{ p.name }})</small>{% endif %}</td>
-                    <td>{{ p.category }}</td>
-                    <td>{{ t_domain('unit', p.default_unit) }}</td>
-                    <td class="text-end">{% if p.default_price is not none %}{{ "{:,.2f}".format(p.default_price) }} ₺{% else %}-{% endif %}</td>
-                    <td class="text-end">{{ "{:,.2f}".format(p.min_stock_level) }}</td>
-                    <td class="text-center">
+                    <td data-label="{{ t('sistem.col_code') }}" class="ps-3"><span class="erp-doc-pill">{{ p.code }}</span></td>
+                    <td data-label="{{ t('sistem.product_name') }}" class="fw-semibold">{{ p_label }}{% if p_label != p.name %} <small class="text-muted">({{ p.name }})</small>{% endif %}</td>
+                    <td data-label="{{ t('sistem.category') }}">{{ p.category }}</td>
+                    <td data-label="{{ t('sistem.default_unit') }}">{{ t_domain('unit', p.default_unit) }}</td>
+                    <td data-label="{{ t('sistem.default_price') }}" class="text-end">{% if p.default_price is not none %}{{ "{:,.2f}".format(p.default_price) }} ₺{% else %}-{% endif %}</td>
+                    <td data-label="{{ t('sistem.min_stock') }}" class="text-end text-nowrap">{{ "{:,.2f}".format(p.min_stock_level) }} {{ t_domain('unit', p.default_unit) }}</td>
+                    <td data-label="{{ t('sistem.col_status') }}" class="text-center">
                         {% if p.is_active %}<span class="badge bg-success-subtle text-success">{{ t('sistem.status_active') }}</span>
                         {% else %}<span class="badge bg-secondary">{{ t('sistem.status_passive') }}</span>{% endif %}
                     </td>
-                    <td class="text-end pe-3 text-nowrap">
+                    <td class="text-end pe-3 text-nowrap no-label">
                         <button type="button" class="btn btn-sm btn-light border"
                                 data-bs-toggle="modal" data-bs-target="#editProductModal"
                                 data-id="{{ p.id }}" data-name="{{ p.name }}" data-cat="{{ p.category }}"
@@ -331,7 +360,7 @@
         </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 small">
+        <table class="table table-hover table-mobile-cards align-middle mb-0 small">
             <thead class="table-light">
                 <tr>
                     <th class="ps-3">{{ t('sistem.col_series_key') }}</th>
@@ -344,11 +373,11 @@
             <tbody>
                 {% for s in sequences %}
                 <tr>
-                    <td class="ps-3 fw-bold">{{ s.series_key }}</td>
-                    <td><span class="erp-doc-pill">{{ s.prefix }}</span></td>
-                    <td class="text-end fw-bold">{{ s.last_number }}</td>
-                    <td><span class="badge bg-success-subtle text-success">{{ s.preview_next() }}</span></td>
-                    <td class="text-muted">{{ s.description or '-' }}</td>
+                    <td data-label="{{ t('sistem.col_series_key') }}" class="ps-3 fw-bold">{{ s.series_key }}</td>
+                    <td data-label="{{ t('sistem.col_prefix') }}"><span class="erp-doc-pill">{{ s.prefix }}</span></td>
+                    <td data-label="{{ t('sistem.col_last_num') }}" class="text-end fw-bold">{{ s.last_number }}</td>
+                    <td data-label="{{ t('sistem.col_next_preview') }}"><span class="badge bg-success-subtle text-success">{{ s.preview_next() }}</span></td>
+                    <td data-label="{{ t('sistem.col_desc') }}" class="text-muted">{{ s.description or '-' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -357,6 +386,26 @@
 </div>
 
 {% elif active_tab == 'yedek' %}
+{% set lb = db_health.last_backup %}
+{% if lb and lb.stale %}
+<div class="alert alert-warning d-flex align-items-start gap-2 rounded-3 mb-3 border-warning" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+    <div class="small">
+        <strong>{{ t('sistem.backup_stale_title') }}</strong><br>
+        {% if lb.has_backup %}
+            {{ t('sistem.backup_stale_days_desc', days=lb.days_ago, date=lb.last_backup_str) }}
+        {% else %}
+            {{ t('sistem.backup_never_desc') }}
+        {% endif %}
+    </div>
+</div>
+{% elif lb and lb.has_backup %}
+<div class="alert alert-success d-flex align-items-center gap-2 rounded-3 mb-3 py-2" role="status">
+    <i class="bi bi-check-circle-fill flex-shrink-0" aria-hidden="true"></i>
+    <span class="small">{{ t('sistem.backup_fresh_desc', date=lb.last_backup_str, days=lb.days_ago) }}</span>
+</div>
+{% endif %}
+
 <div class="row g-3 mb-4 align-items-start">
     <div class="col-12 col-lg-5">
         <div class="erp-panel p-3">
@@ -396,9 +445,17 @@
                 <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('sistem.backup_sqlite_title') }}" data-bs-content="{{ t('help.backup') }}" aria-label="{{ t('sistem.backup_sqlite_title') }}"><i class="bi bi-question-circle-fill" aria-hidden="true"></i></button>
             </h2>
             <p class="small text-muted mb-3">{{ t('sistem.backup_sqlite_desc') }}</p>
-            <a href="{{ url_for('sistem.yedek_indir') }}" class="btn btn-ma-primary btn-sm px-4">
-                <i class="bi bi-download me-1" aria-hidden="true"></i>{{ t('sistem.backup_sqlite_btn') }}
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="POST" action="{{ url_for('sistem.yedek_olustur') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-ma-primary btn-sm px-4">
+                        <i class="bi bi-hdd-fill me-1" aria-hidden="true"></i>{{ t('sistem.backup_save_disk_btn') }}
+                    </button>
+                </form>
+                <a href="{{ url_for('sistem.yedek_indir') }}" class="btn btn-light border btn-sm px-3">
+                    <i class="bi bi-download me-1" aria-hidden="true"></i>{{ t('sistem.backup_download_pc_btn') }}
+                </a>
+            </div>
         </div>
 
         <div class="erp-panel p-3">
@@ -411,11 +468,11 @@
 
         <div class="erp-panel p-3 border-warning">
             <h2 class="h6 fw-bold text-ma-dark"><i class="bi bi-database-up text-warning me-2" aria-hidden="true"></i>{{ t('sistem.restore_title') }}</h2>
-            <p class="small text-muted mb-3">{{ t('sistem.restore_desc') }}</p>
+            <p class="small text-muted mb-3">{{ t('sistem.restore_any_desc') }}</p>
             <form method="POST" action="{{ url_for('sistem.yedek_yukle') }}" enctype="multipart/form-data"
                   class="d-flex flex-wrap gap-2 js-restore-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="file" name="backup_file" accept=".db" class="form-control form-control-sm flex-grow-1" style="max-width:340px;" required>
+                <input type="file" name="backup_file" accept=".db,.json" class="form-control form-control-sm flex-grow-1" style="max-width:340px;" required>
                 <button type="submit" class="btn btn-warning btn-sm fw-bold px-3">
                     <i class="bi bi-shield-check me-1" aria-hidden="true"></i>{{ t('sistem.restore_btn') }}
                 </button>
@@ -427,9 +484,28 @@
             {% if db_health.saved_backups %}
             <ul class="list-group list-group-flush small">
                 {% for b in db_health.saved_backups %}
-                <li class="list-group-item d-flex justify-content-between px-0">
-                    <span class="font-monospace">{{ b.filename }}</span>
-                    <span class="text-muted">{{ b.size_kb }} KB</span>
+                <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 px-0">
+                    <div class="min-w-0">
+                        <div class="font-monospace fw-semibold text-truncate">{{ b.filename }}</div>
+                        <div class="text-muted" style="font-size:0.74rem;">{{ b.created_at_str }} · {{ b.size_kb }} KB</div>
+                    </div>
+                    <div class="d-inline-flex gap-1 flex-shrink-0">
+                        <a href="{{ url_for('sistem.yedek_indir_kayitli', filename=b.filename) }}" class="btn btn-sm btn-light border" title="{{ t('sistem.btn_download_saved') }}">
+                            <i class="bi bi-download text-success" aria-hidden="true"></i>
+                        </a>
+                        <form method="POST" action="{{ url_for('sistem.yedek_yukle_kayitli', filename=b.filename) }}" class="d-inline js-restore-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="{{ t('sistem.btn_restore_saved') }}">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('sistem.yedek_sil_kayitli', filename=b.filename) }}" class="d-inline js-delete-backup-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="{{ t('common.delete') }}">
+                                <i class="bi bi-trash3" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                    </div>
                 </li>
                 {% endfor %}
             </ul>
@@ -455,18 +531,34 @@ document.getElementById("editProductModal")?.addEventListener("show.bs.modal", f
     document.getElementById("ep_desc").value = btn.dataset.desc || "";
 });
 
-document.querySelector(".js-restore-form")?.addEventListener("submit", function (e) {
-    const form = this;
-    if (form.dataset.confirmed === "1") return;
-    e.preventDefault();
-    globalConfirm(
-        "{{ t('sistem.restore_confirm_title') }}",
-        "{{ t('sistem.restore_confirm_msg') }}",
-        function () {
-            form.dataset.confirmed = "1";
-            form.submit();
-        }
-    );
+document.querySelectorAll(".js-restore-form").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+        if (form.dataset.confirmed === "1") return;
+        e.preventDefault();
+        globalConfirm(
+            "{{ t('sistem.restore_confirm_title') }}",
+            "{{ t('sistem.restore_confirm_msg') }}",
+            function () {
+                form.dataset.confirmed = "1";
+                form.submit();
+            }
+        );
+    });
+});
+
+document.querySelectorAll(".js-delete-backup-form").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+        if (form.dataset.confirmed === "1") return;
+        e.preventDefault();
+        globalConfirm(
+            "{{ t('common.confirm_title') }}",
+            "{{ t('sistem.delete_backup_confirm_msg') }}",
+            function () {
+                form.dataset.confirmed = "1";
+                form.submit();
+            }
+        );
+    });
 });
 </script>
 {% endblock %}

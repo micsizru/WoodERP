@@ -26,23 +26,52 @@
         <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>{{ t('stok.tab_future') }}
     </button>
   </li>
-  <li class="nav-item" role="presentation">
-    <button class="nav-link {% if current_tab == 'gecmis' %}active{% endif %}" id="gecmis-tab" data-bs-toggle="tab" data-bs-target="#gecmis" data-tab-name="gecmis" type="button" role="tab" aria-controls="gecmis" aria-selected="{{ 'true' if current_tab == 'gecmis' else 'false' }}">
-        <i class="bi bi-journal-text me-1" aria-hidden="true"></i>{{ t('stok.tab_history') }}
-    </button>
-  </li>
 </ul>
 
 <div class="tab-content" id="stokTabsContent">
   <!-- A) Bekleyen Bildirimler -->
   <div class="tab-pane fade {% if current_tab == 'bekleyen' %}show active{% endif %}" id="bekleyen" role="tabpanel" aria-labelledby="bekleyen-tab">
+    {% if bekleyenler %}
+    <form method="POST" action="{{ url_for('stoklar.stok_toplu_islem') }}" id="stokBulkForm" class="d-none">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="tab" value="bekleyen">
+        <input type="hidden" name="action" id="stokBulkAction" value="">
+        <div id="stokBulkIdsContainer"></div>
+    </form>
+    <div class="erp-bulk-bar">
+        <div class="d-flex align-items-center gap-2 small fw-bold text-ma-dark">
+            <input type="checkbox" class="form-check-input m-0" id="stokSelectAll" aria-label="{{ t('common.select_all') }}">
+            <label for="stokSelectAll" class="mb-0">{{ t('common.select_all') }}</label>
+            <span class="badge bg-success-subtle text-success d-none" id="stokSelectedBadge"><span id="stokSelectedCount">0</span> {{ t('common.selected_count_suffix') }}</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-success" id="stokBulkApproveBtn" disabled>
+                <i class="bi bi-check2-all me-1" aria-hidden="true"></i>{{ t('stok.bulk_approve_selected') }}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="stokBulkRejectBtn" disabled>
+                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>{{ t('stok.bulk_reject_selected') }}
+            </button>
+            <button type="button" class="btn btn-sm btn-ma-primary" id="stokApproveAllBtn">
+                <i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>{{ t('stok.bulk_approve_all', count=bekleyenler|length) }}
+            </button>
+        </div>
+    </div>
+    {% endif %}
+    <div class="d-flex justify-content-end mb-2">
+        <a href="{{ url_for('stoklar.stok_hareketleri') }}#islenen-kayitlar" class="btn btn-light border btn-sm d-inline-flex align-items-center gap-1">
+            <i class="bi bi-check2-all text-success" aria-hidden="true"></i>
+            <span>{{ t('stok.see_processed_link') }}</span>
+            <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+        </a>
+    </div>
     <div class="erp-panel">
         {% if bekleyenler %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
+            <table class="table table-hover table-mobile-cards align-middle mb-0 small">
                 <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                     <tr>
-                        <th scope="col" class="ps-3 py-3">#</th>
+                        <th scope="col" class="ps-3 py-3 text-center" style="width:36px;"></th>
+                        <th scope="col" class="py-3">#</th>
                         <th scope="col">{{ t('stok.col_type') }}</th>
                         <th scope="col">{{ t('stok.col_cari') }}</th>
                         <th scope="col">{{ t('stok.col_wood') }}</th>
@@ -54,22 +83,25 @@
                 <tbody>
                     {% for b in bekleyenler %}
                     <tr>
-                        <td class="ps-3"><strong>{{ b.id }}</strong></td>
-                        <td>
+                        <td class="ps-3 text-center mobile-checkbox-cell">
+                            <input type="checkbox" class="form-check-input js-stok-check" value="{{ b.id }}" aria-label="#{{ b.id }}">
+                        </td>
+                        <td data-label="#"><strong>{{ b.id }}</strong></td>
+                        <td data-label="{{ t('stok.col_type') }}">
                             {% if b.tip == 'dusum' %}
                             <span class="badge bg-danger text-white"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>{{ t('stok.type_out') }}</span>
                             {% else %}
                             <span class="badge bg-success text-white"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ t('stok.type_in') }}</span>
                             {% endif %}
                         </td>
-                        <td><strong>{{ b.cari.firma_adi if b.cari else b.cari_kodu }}</strong></td>
-                        <td>{{ t_domain('wood', b.kalem) }}</td>
-                        <td>
+                        <td data-label="{{ t('stok.col_cari') }}"><strong>{{ b.cari.firma_adi if b.cari else b.cari_kodu }}</strong></td>
+                        <td data-label="{{ t('stok.col_wood') }}">{{ t_domain('wood', b.kalem) }}</td>
+                        <td data-label="{{ t('stok.col_amount') }}">
                             <span class="badge bg-ma-primary px-2 py-1">{{ "%.2f"|format(b.islem_miktari) }}</span>
                             <span class="badge bg-secondary px-2 py-1">{{ t_domain('unit', b.birim) }}</span>
                         </td>
-                        <td>{% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-decoration-none"><i class="bi bi-truck me-1" aria-hidden="true"></i>{{ t('stok.fis_ref', id=b.fis_id) }}</a>{% else %}-{% endif %}</td>
-                        <td class="text-end pe-3 text-nowrap">
+                        <td data-label="{{ t('stok.col_linked_fis') }}">{% if b.fis_id %}<a href="{{ url_for('fis.fis_detay', fis_id=b.fis_id) }}" class="text-decoration-none"><i class="bi bi-truck me-1" aria-hidden="true"></i>{{ t('stok.fis_ref', id=b.fis_id) }}</a>{% else %}-{% endif %}</td>
+                        <td class="text-end pe-3 text-nowrap no-label">
                             <form action="{{ url_for('stoklar.stok_onayla', bildirim_id=b.id) }}" method="POST" class="d-inline">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="tab" value="bekleyen">
@@ -120,15 +152,25 @@
     </form>
 
     <div class="erp-panel">
-        <div class="erp-panel-header">
+        <div class="erp-panel-header flex-wrap">
             <h2><i class="bi bi-boxes text-success me-2" aria-hidden="true"></i>{{ t('stok.current_header') }}</h2>
-            <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#mevcutStokModal">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ t('stok.add_new_stock_btn') }}
-            </button>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-light border btn-sm js-generic-excel"
+                        data-url="{{ url_for('stoklar.mevcut_stok_excel', q=filters.q, cari=filters.cari) }}"
+                        data-sheet="{{ t('stok.tab_current') }}">
+                    <i class="bi bi-file-earmark-excel-fill text-success me-1" aria-hidden="true"></i>{{ t('common.excel_export') }}
+                </button>
+                <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#importStokModal">
+                    <i class="bi bi-upload me-1" aria-hidden="true"></i>{{ t('common.excel_import') }}
+                </button>
+                <button type="button" class="btn btn-ma-primary btn-sm" data-bs-toggle="modal" data-bs-target="#mevcutStokModal">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ t('stok.add_new_stock_btn') }}
+                </button>
+            </div>
         </div>
         {% if mevcut_stoklar %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
+            <table class="table table-hover table-mobile-cards align-middle mb-0 small">
                 <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                     <tr>
                         <th scope="col" class="ps-3 py-2">{{ t('stok.col_wood') }}</th>
@@ -160,11 +202,19 @@
                     {% for m in stoklar_grubu %}
                     {% set h = stok_saglik_map.get(m.id) %}
                     <tr>
-                        <td class="ps-4 fw-medium">{{ t_domain('wood', m.kalem) }}</td>
-                        <td><span class="badge bg-ma-primary fs-6">{{ "%.2f"|format(m.miktar) }}</span></td>
-                        <td>{{ t_domain('unit', m.birim) }}</td>
-                        <td class="text-muted">{{ "%.2f"|format(h.min_stok) if h else '-' }}</td>
-                        <td>
+                        <td data-label="{{ t('stok.col_wood') }}" class="ps-4 fw-medium">{{ t_domain('wood', m.kalem) }}</td>
+                        <td data-label="{{ t('stok.col_current_qty') }}"><span class="badge bg-ma-primary fs-6">{{ "%.2f"|format(m.miktar) }}</span></td>
+                        <td data-label="{{ t('fis.col_unit') }}">{{ t_domain('unit', m.birim) }}</td>
+                        <td data-label="{{ t('stok.col_min_stock') }}" class="text-muted">
+                            {% if h and h.min_stok > 0 %}
+                                {{ "%.2f"|format(h.min_stok) }} {{ t_domain('unit', m.birim) }}
+                            {% elif h and h.min_stock_unit_mismatch %}
+                                <span class="badge bg-light text-secondary border" title="{{ t('stok.min_unit_mismatch_hint', unit=t_domain('unit', h.default_unit)) }}">{{ t('stok.min_not_set_for_unit') }}</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td data-label="{{ t('stok.col_health') }}">
                             {% if h %}
                                 {% if h.status == 'critical' %}
                                 <span class="badge bg-danger">{{ t('stok.health_critical') }}</span>
@@ -180,7 +230,7 @@
                                 {% endif %}
                             {% endif %}
                         </td>
-                        <td class="text-end pe-3 text-nowrap">
+                        <td class="text-end pe-3 text-nowrap no-label">
                             <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="{{ t('common.edit') }}"
                                     aria-label="{{ t('stok.aria_edit_stock', kalem=t_domain('wood', m.kalem)) }}"
                                     data-id="{{ m.id }}" data-kodu="{{ m.cari_kodu }}" data-kalem="{{ m.kalem }}"
@@ -221,7 +271,7 @@
         </div>
         {% if gelecek_stoklar %}
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
+            <table class="table table-hover table-mobile-cards align-middle mb-0 small">
                 <thead style="background-color: var(--ma-light); color: var(--ma-dark);">
                     <tr>
                         <th scope="col" class="ps-3 py-2">{{ t('stok.col_delivery_date') }}</th>
@@ -253,11 +303,11 @@
                     {% set bekleyen_id = bekleyen_gelecek_dict.get(g.id) %}
                     {% set reddedildi_id = reddedilen_gelecek_dict.get(g.id) %}
                     <tr>
-                        <td class="ps-4"><span class="badge bg-light text-dark border">{{ g.teslim_tarihi.strftime('%d.%m.%Y') if g.teslim_tarihi else '-' }}</span></td>
-                        <td>{{ t_domain('wood', g.kalem) }}</td>
-                        <td>{{ "%.2f"|format(g.miktar) }}</td>
-                        <td>{{ t_domain('unit', g.birim) }}</td>
-                        <td>
+                        <td data-label="{{ t('stok.col_delivery_date') }}" class="ps-4"><span class="badge bg-light text-dark border">{{ g.teslim_tarihi.strftime('%d.%m.%Y') if g.teslim_tarihi else '-' }}</span></td>
+                        <td data-label="{{ t('stok.col_wood_short') }}">{{ t_domain('wood', g.kalem) }}</td>
+                        <td data-label="{{ t('stok.col_qty') }}">{{ "%.2f"|format(g.miktar) }}</td>
+                        <td data-label="{{ t('fis.col_unit') }}">{{ t_domain('unit', g.birim) }}</td>
+                        <td data-label="{{ t('stok.col_status') }}">
                             {% if reddedildi_id %}
                                 <span class="badge bg-danger">{{ t('stok.status_rejected') }}</span>
                             {% elif g.teslim_tarihi <= bugun %}
@@ -269,7 +319,7 @@
                                 <span class="badge bg-success">{{ t('stok.status_in_production') }}</span>
                             {% endif %}
                         </td>
-                        <td class="text-end pe-3 text-nowrap">
+                        <td class="text-end pe-3 text-nowrap no-label">
                             <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-circle me-1" title="{{ t('common.edit') }}"
                                     data-id="{{ g.id }}" data-kodu="{{ g.cari_kodu }}" data-kalem="{{ g.kalem }}"
                                     data-miktar="{{ g.miktar }}" data-birim="{{ g.birim }}"
@@ -307,158 +357,6 @@
             <i class="bi bi-calendar-x" style="font-size: 3.5rem; color: var(--ma-secondary);" aria-hidden="true"></i>
             <h3 class="h5 mt-3">{{ t('stok.empty_future_title') }}</h3>
         </div>
-        {% endif %}
-    </div>
-  </div>
-
-  <!-- D) Hareket Gecmisi (Immutable Stock Ledger + Processed Notifications) -->
-  {% set mov_labels = {
-      'dispatch_out': t('stok.mov_dispatch_out'),
-      'delivery_in': t('stok.mov_delivery_in'),
-      'manual_in': t('stok.mov_manual_in'),
-      'adjustment': t('stok.mov_adjustment'),
-      'reversal_in': t('stok.mov_reversal_in'),
-      'reversal_out': t('stok.mov_reversal_out'),
-      'delete_out': t('stok.mov_delete_out')
-  } %}
-  <div class="tab-pane fade {% if current_tab == 'gecmis' %}show active{% endif %}" id="gecmis" role="tabpanel" aria-labelledby="gecmis-tab">
-    <form method="GET" action="{{ url_for('stoklar.stoklar') }}" class="erp-panel p-2 mb-3 erp-filter-row">
-        <input type="hidden" name="tab" value="gecmis">
-        <div class="row g-2 align-items-center">
-            <div class="col-12 col-md-4">
-                <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="{{ t('stok.search_placeholder') }}">
-            </div>
-            <div class="col-6 col-md-3">
-                <select name="cari" class="form-select form-select-sm">
-                    <option value="">{{ t('stok.filter_all_cariler') }}</option>
-                    {% for c in cariler %}
-                    <option value="{{ c.firma_kodu }}" {% if filters.cari == c.firma_kodu %}selected{% endif %}>{{ c.firma_adi }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-6 col-md-3">
-                <select name="mov_type" class="form-select form-select-sm">
-                    <option value="">{{ t('stok.filter_all_types') }}</option>
-                    {% for mt, label in mov_labels.items() %}
-                    <option value="{{ mt }}" {% if filters.mov_type == mt %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-12 col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-ma-primary btn-sm flex-grow-1">{{ t('fis.filter_btn') }}</button>
-                <a href="{{ url_for('stoklar.stoklar', tab='gecmis') }}" class="btn btn-light border btn-sm px-2"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
-            </div>
-        </div>
-    </form>
-
-    <div class="erp-panel mb-4">
-        <div class="erp-panel-header">
-            <h2 class="d-inline-flex align-items-center gap-2">
-                <span><i class="bi bi-journal-text text-success me-2" aria-hidden="true"></i>{{ t('stok.ledger_title') }}</span>
-                <button type="button" class="erp-help-btn" data-bs-toggle="popover" data-bs-title="{{ t('stok.ledger_title') }}" data-bs-content="{{ t('help.ledger') }}" aria-label="{{ t('stok.ledger_title') }}"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
-            </h2>
-        </div>
-        {% if ledger_page.items %}
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">{{ t('stok.ledger_col_no') }}</th>
-                        <th>{{ t('stok.ledger_col_date') }}</th>
-                        <th>{{ t('stok.ledger_col_type') }}</th>
-                        <th>{{ t('stok.col_cari') }}</th>
-                        <th>{{ t('stok.col_wood') }}</th>
-                        <th class="text-end">{{ t('stok.ledger_col_before') }}</th>
-                        <th class="text-end">{{ t('stok.ledger_col_change') }}</th>
-                        <th class="text-end">{{ t('stok.ledger_col_after') }}</th>
-                        <th>{{ t('stok.ledger_col_ref') }}</th>
-                        <th class="pe-3">{{ t('stok.ledger_col_actor') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for m in ledger_page.items %}
-                    <tr>
-                        <td class="ps-3"><span class="erp-doc-pill">{{ m.entry_no }}</span></td>
-                        <td class="text-nowrap">{{ m.entry_date.strftime('%d.%m.%Y %H:%M') }}</td>
-                        <td><span class="badge bg-light text-dark border">{{ mov_labels.get(m.movement_type, m.movement_type) }}</span></td>
-                        <td>{{ m.cari.firma_adi if m.cari else m.cari_kodu }}</td>
-                        <td>{{ t_domain('wood', m.kalem) }}</td>
-                        <td class="text-end text-muted">{{ "%.2f"|format(m.qty_before) }}</td>
-                        <td class="text-end fw-bold {% if m.qty_change >= 0 %}text-success{% else %}text-danger{% endif %}">
-                            {% if m.qty_change >= 0 %}+{% endif %}{{ "%.2f"|format(m.qty_change) }} {{ t_domain('unit', m.birim) }}
-                        </td>
-                        <td class="text-end fw-bold">{{ "%.2f"|format(m.qty_after) }}</td>
-                        <td>
-                            {% if m.reference_type == 'fis' and m.reference_id %}
-                            <a href="{{ url_for('fis.fis_detay', fis_id=m.reference_id) }}" class="text-decoration-none">{{ m.reference_doc_no }}</a>
-                            {% else %}{{ m.reference_doc_no or '-' }}{% endif %}
-                            {% if m.note %}<div class="text-muted" style="font-size:0.7rem;">{{ m.note }}</div>{% endif %}
-                        </td>
-                        <td class="pe-3"><span class="badge bg-success-subtle text-success">{{ m.actor }}</span></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% if ledger_page.pages > 1 %}
-        <div class="d-flex justify-content-between align-items-center p-3 border-top bg-light small">
-            <span class="text-muted">{{ t('fis.pagination_summary', total=ledger_page.total, page=ledger_page.page, pages=ledger_page.pages) }}</span>
-            <div class="btn-group btn-group-sm">
-                {% if ledger_page.has_prev %}<a class="btn btn-light border" href="{{ url_for('stoklar.stoklar', tab='gecmis', page=ledger_page.prev_num, **filters) }}">{{ t('fis.prev_page') }}</a>{% endif %}
-                {% if ledger_page.has_next %}<a class="btn btn-light border" href="{{ url_for('stoklar.stoklar', tab='gecmis', page=ledger_page.next_num, **filters) }}">{{ t('fis.next_page') }}</a>{% endif %}
-            </div>
-        </div>
-        {% endif %}
-        {% else %}
-        <div class="p-4 text-center text-muted small">{{ t('stok.no_ledger') }}</div>
-        {% endif %}
-    </div>
-
-    <!-- Islenmis Bildirim Gecmisi -->
-    <div class="erp-panel">
-        <div class="erp-panel-header">
-            <h2 class="h6"><i class="bi bi-check2-all text-success me-2" aria-hidden="true"></i>{{ t('stok.processed_title') }}</h2>
-        </div>
-        {% if processed_notifications.items %}
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0 small">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-3">#</th>
-                        <th>{{ t('stok.col_type') }}</th>
-                        <th>{{ t('stok.col_cari') }}</th>
-                        <th>{{ t('stok.col_wood') }}</th>
-                        <th class="text-end">{{ t('stok.col_applied_qty') }}</th>
-                        <th>{{ t('stok.col_status') }}</th>
-                        <th class="pe-3">{{ t('stok.col_processed_by') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for b in processed_notifications.items %}
-                    <tr>
-                        <td class="ps-3">{{ b.id }}</td>
-                        <td>{{ t('stok.type_out' if b.tip == 'dusum' else 'stok.type_in') }}</td>
-                        <td>{{ b.cari.firma_adi if b.cari else b.cari_kodu }}</td>
-                        <td>{{ t_domain('wood', b.kalem) }}</td>
-                        <td class="text-end fw-semibold">{{ "%.2f"|format(b.uygulanan_miktar if b.uygulanan_miktar is not none else b.islem_miktari) }} {{ t_domain('unit', b.birim) }}</td>
-                        <td>
-                            {% if b.durum == 'onaylandi' %}
-                            <span class="badge bg-success-subtle text-success">{{ t('stok.status_approved') }}</span>
-                            {% else %}
-                            <span class="badge bg-danger-subtle text-danger">{{ t('stok.status_rejected') }}</span>
-                            {% endif %}
-                        </td>
-                        <td class="pe-3 text-muted">
-                            {{ b.processed_by or '-' }}
-                            {% if b.processed_at %} · {{ b.processed_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="p-3 text-center text-muted small">{{ t('stok.no_processed') }}</div>
         {% endif %}
     </div>
   </div>
@@ -673,10 +571,159 @@
     </div>
   </div>
 </div>
+<!-- Excel'den Stok Yükleme Modali -->
+<div class="modal fade" id="importStokModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <div class="modal-header bg-ma-primary text-white border-0">
+        <h3 class="modal-title h5 fw-bold"><i class="bi bi-file-earmark-excel-fill me-2" aria-hidden="true"></i>{{ t('stok.import_modal_title') }}</h3>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-muted mb-3">{{ t('stok.import_modal_desc') }}</p>
+        <div class="mb-3">
+          <button type="button" class="btn btn-outline-success btn-sm" id="btnStokTemplate">
+            <i class="bi bi-download me-1" aria-hidden="true"></i>{{ t('common.download_template') }}
+          </button>
+        </div>
+        <div class="mb-3">
+          <label for="importStokFile" class="form-label small fw-bold">{{ t('common.choose_excel_file') }}</label>
+          <input type="file" id="importStokFile" class="form-control form-control-sm" accept=".xlsx,.csv">
+        </div>
+        <div id="importStokStatus" class="small"></div>
+      </div>
+      <div class="modal-footer border-0 p-4 pt-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">{{ t('common.close') }}</button>
+        <button type="button" class="btn btn-ma-primary" id="btnImportStokRun">
+          <i class="bi bi-upload me-1" aria-hidden="true"></i>{{ t('common.start_import') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<script src="{{ url_for('static', filename='js/exports.js') }}"></script>
 <script>
+// Toplu Stok Onay/Red
+(function () {
+    const selectAll = document.getElementById('stokSelectAll');
+    const approveBtn = document.getElementById('stokBulkApproveBtn');
+    const rejectBtn = document.getElementById('stokBulkRejectBtn');
+    const approveAllBtn = document.getElementById('stokApproveAllBtn');
+    const badge = document.getElementById('stokSelectedBadge');
+    const countEl = document.getElementById('stokSelectedCount');
+    const checks = () => Array.from(document.querySelectorAll('.js-stok-check'));
+    const selectedIds = () => checks().filter(c => c.checked).map(c => c.value);
+
+    function syncBulk() {
+        const ids = selectedIds();
+        if (countEl) countEl.textContent = String(ids.length);
+        if (badge) badge.classList.toggle('d-none', ids.length === 0);
+        if (approveBtn) approveBtn.disabled = ids.length === 0;
+        if (rejectBtn) rejectBtn.disabled = ids.length === 0;
+        if (selectAll) {
+            const all = checks();
+            selectAll.checked = all.length > 0 && ids.length === all.length;
+        }
+    }
+    selectAll?.addEventListener('change', () => {
+        checks().forEach(c => { c.checked = selectAll.checked; });
+        syncBulk();
+    });
+    document.addEventListener('change', (e) => {
+        if (e.target.classList.contains('js-stok-check')) syncBulk();
+    });
+
+    function submitBulk(action) {
+        const form = document.getElementById('stokBulkForm');
+        document.getElementById('stokBulkAction').value = action;
+        document.getElementById('stokBulkIdsContainer').innerHTML =
+            selectedIds().map(id => `<input type="hidden" name="bildirim_ids" value="${id}">`).join('');
+        form.submit();
+    }
+
+    approveBtn?.addEventListener('click', () => {
+        globalConfirm(
+            window.t('js.stok_bulk_approve_title'),
+            window.t('js.stok_bulk_approve_msg', { count: selectedIds().length }),
+            () => submitBulk('approve')
+        );
+    });
+    rejectBtn?.addEventListener('click', () => {
+        globalConfirm(
+            window.t('js.stok_bulk_reject_title'),
+            window.t('js.stok_bulk_reject_msg', { count: selectedIds().length }),
+            () => submitBulk('reject')
+        );
+    });
+    approveAllBtn?.addEventListener('click', () => {
+        globalConfirm(
+            window.t('js.stok_approve_all_title'),
+            window.t('js.stok_approve_all_msg', { count: checks().length }),
+            () => submitBulk('approve_all')
+        );
+    });
+
+    // Excel Import Template & Upload
+    document.getElementById('btnStokTemplate')?.addEventListener('click', () => {
+        window.WoodExports.downloadTemplate(
+            'WoodERP_Stok_Sablon.xlsx',
+            'Stoklar',
+            ['Cari', 'Ağaç Cinsi', 'Miktar', 'Birim', 'Kritik Eşik', 'Not'],
+            [{ 'Cari': 'C-001', 'Ağaç Cinsi': 'Kayın Odun', 'Miktar': 100, 'Birim': 'Ton', 'Kritik Eşik': 30, 'Not': 'Açılış stoğu' }]
+        );
+    });
+
+    document.getElementById('btnImportStokRun')?.addEventListener('click', async function () {
+        const fileEl = document.getElementById('importStokFile');
+        const statusEl = document.getElementById('importStokStatus');
+        if (!fileEl?.files?.length) {
+            statusEl.innerHTML = `<div class="alert alert-warning py-2 mb-0">${window.t('js.choose_file_first')}</div>`;
+            return;
+        }
+        const btn = this;
+        btn.disabled = true;
+        statusEl.textContent = window.t('js.preparing');
+        try {
+            const rows = await window.WoodExports.readSpreadsheetRows(fileEl.files[0], {
+                cari: ['cari', 'carikodu', 'carikod', 'firma', 'firmakodu', 'партнер', 'код'],
+                kalem: ['ağaçcinsi', 'agaccinsi', 'ürün', 'urun', 'kalem', 'материал', 'порода'],
+                miktar: ['miktar', 'adet', 'qty', 'количество'],
+                birim: ['birim', 'unit', 'единица'],
+                min_stok: ['kritikeşik', 'kritikesik', 'minstok', 'min', 'минимум'],
+                note: ['not', 'açıklama', 'aciklama', 'примечание'],
+            });
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch("{{ url_for('stoklar.import_stok') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                body: JSON.stringify({ rows }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                statusEl.innerHTML = `<div class="alert alert-danger py-2 mb-0">${data.mesaj || window.t('js.op_error')}</div>`;
+                return;
+            }
+            const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            let html = `<div class="alert alert-success py-2 mb-2">${esc(window.t('js.stok_import_done', { created: data.created, updated: data.updated }))}</div>`;
+            if (data.errors && data.errors.length) {
+                html += `<div class="alert alert-warning py-2 mb-0">${data.errors.slice(0, 5).map(e => `Satır ${esc(e.row)}: ${esc(e.reason)}`).join('<br>')}</div>`;
+            }
+            statusEl.innerHTML = html;
+            if (data.created || data.updated) {
+                setTimeout(() => window.location.reload(), 1200);
+            }
+        } catch (_) {
+            statusEl.innerHTML = `<div class="alert alert-danger py-2 mb-0">${window.t('js.excel_read_error')}</div>`;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+})();
 document.querySelectorAll('#stokTabs button[data-tab-name]').forEach(function (tabBtn) {
     tabBtn.addEventListener('shown.bs.tab', function () {
         const url = new URL(window.location.href);

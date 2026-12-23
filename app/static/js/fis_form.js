@@ -1,5 +1,10 @@
 /**
- * WoodERP – Ortak Fis Olusturma & Duzenleme Form Modulu (v2)
+ * WoodERP – Ortak Fiş Oluşturma & Düzenleme Form Modülü (v2.1)
+ * - Placeholder varsayılan fiyat doldurma kaldırıldı (gerçek fiyat elle girilir).
+ * - Canlı toplam hesaplama barı eklendi.
+ * - Mükerrer fiş no için sunucu 409 onayı eklendi.
+ * - Onaylı fiş düzenlenirken stok geri alma uyarısı eklendi.
+ * - Fiş kopyalama (?kopya=<id>) desteği eklendi.
  */
 (function () {
     const configEl = document.getElementById("fis-form-config");
@@ -14,11 +19,13 @@
     const isEdit = Boolean(config.isEdit);
     const editFisId = config.editFisId || null;
     const mevcutDetaylar = config.mevcutDetaylar || [];
+    const initialStockSummary = config.initialStockSummary || { approvedCount: 0, pendingCount: 0, cariKodu: "" };
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
     let kalemSayaci = 0;
     let mevcutStokData = [];
     let dupTimer = null;
+    const initialStockSignature = buildStockSignatureFromItems(mevcutDetaylar, initialStockSummary.cariKodu);
 
     function escapeHtml(val) {
         return String(val ?? "")
@@ -30,17 +37,19 @@
     }
 
     function t(key, params) {
-        if (typeof window.t === "function") {
-            return window.t(key, params);
-        }
-        return key;
+        return typeof window.t === "function" ? window.t(key, params) : key;
     }
 
     function tDomain(category, value) {
-        if (typeof window.tDomain === "function") {
-            return window.tDomain(category, value);
-        }
-        return value;
+        return typeof window.tDomain === "function" ? window.tDomain(category, value) : value;
+    }
+
+    function buildStockSignatureFromItems(items, cariKodu) {
+        const normalized = (items || [])
+            .filter((k) => !Boolean(k.stok_disi || k.stok_disi_birak))
+            .map((k) => `${k.agac_cinsi}|${k.birim}|${Number(k.miktar || 0).toFixed(4)}`)
+            .sort();
+        return `${cariKodu || ""}::${normalized.join(";")}`;
     }
 
     function optionlarOlustur(dizi, secilen, domainCategory) {
@@ -56,6 +65,32 @@
                 return `<option value="${escVal}" ${selectedAttr}>${escLabel}</option>`;
             })
             .join("");
+    }
+
+    function formatMoney(val) {
+        return Number(val || 0).toLocaleString("tr-TR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+    }
+
+    function updateLiveTotals() {
+        const satirlar = document.querySelectorAll(".kalem-satiri");
+        let grandTotal = 0;
+        satirlar.forEach((satir) => {
+            const miktar = parseFloat(satir.querySelector(".kalem-miktar")?.value || "0");
+            const fiyat = parseFloat(satir.querySelector(".kalem-birim-fiyat")?.value || "0");
+            const lineTotal = !isNaN(miktar) && !isNaN(fiyat) && miktar > 0 && fiyat >= 0 ? miktar * fiyat : 0;
+            grandTotal += lineTotal;
+            const lineEl = satir.querySelector(".kalem-satir-toplam");
+            if (lineEl) {
+                lineEl.textContent = lineTotal > 0 ? `${formatMoney(lineTotal)} ₺` : "—";
+            }
+        });
+        const totalEl = document.getElementById("fisCanliToplam");
+        const countEl = document.getElementById("fisCanliKalemSayisi");
+        if (totalEl) totalEl.textContent = `${formatMoney(grandTotal)} ₺`;
+        if (countEl) countEl.textContent = String(satirlar.length);
     }
 
     window.toggleManualInput = function (id) {
@@ -140,22 +175,10 @@
         const meta = urunVarsayilanlari[selectEl.value];
         if (!meta) return;
 
+        // Varsayilan birim secilir; placeholder varsayilan fiyat artik otomatik doldurulmaz!
         const birimEl = satir.querySelector(".kalem-birim");
-        const fiyatEl = satir.querySelector(".kalem-birim-fiyat");
-        const hintEl = satir.querySelector(".kalem-fiyat-hint");
-
-        if (birimEl && meta.default_unit && Array.from(birimEl.options).some(o => o.value === meta.default_unit)) {
+        if (birimEl && meta.default_unit && Array.from(birimEl.options).some((o) => o.value === meta.default_unit)) {
             birimEl.value = meta.default_unit;
-        }
-        if (fiyatEl && meta.default_price !== null && meta.default_price !== undefined) {
-            if (!fiyatEl.value) {
-                fiyatEl.value = meta.default_price;
-            }
-            if (hintEl) {
-                hintEl.textContent = t("js.default_price_hint", { price: meta.default_price });
-            }
-        } else if (hintEl) {
-            hintEl.textContent = "";
         }
     };
 
@@ -198,7 +221,9 @@
         const dCap = varsayilan ? varsayilan.cap : "";
         const dMiktar = varsayilan ? varsayilan.miktar : "";
         const dBirim = varsayilan ? varsayilan.birim : "";
-        const dFiyat = varsayilan ? varsayilan.birim_fiyat : "";
+        const dFiyat = varsayilan && varsayilan.birim_fiyat !== undefined && varsayilan.birim_fiyat !== null
+            ? varsayilan.birim_fiyat
+            : "";
         const dStokDisi = varsayilan ? Boolean(varsayilan.stok_disi) : false;
 
         const div = document.createElement("div");
@@ -230,19 +255,24 @@
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="kalem-fiyat-${idNo}">${escapeHtml(t("js.label_unit_price"))}</label>
                     <input id="kalem-fiyat-${idNo}" type="number" class="form-control kalem-birim-fiyat" step="0.01" min="0" placeholder="0.00" value="${escapeHtml(dFiyat)}">
-                    <small class="text-muted d-block mt-1 kalem-fiyat-hint"></small>
                 </div>
-                <div class="col-12 mt-1">
-                    <div class="form-check form-switch">
+                <div class="col-12 mt-1 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="form-check form-switch mb-0">
                         <input class="form-check-input kalem-stok-disi" type="checkbox" id="stokDisi-${idNo}" ${dStokDisi ? "checked" : ""}>
                         <label class="form-check-label text-muted small" for="stokDisi-${idNo}">
                             ${escapeHtml(t("js.exclude_stock_label"))}
                         </label>
                     </div>
+                    <div class="small text-muted">
+                        ${escapeHtml(t("js.line_total_label"))}: <strong class="text-success kalem-satir-toplam">—</strong>
+                    </div>
                 </div>
             </div>
         `;
         container.appendChild(div);
+        div.querySelector(".kalem-miktar")?.addEventListener("input", updateLiveTotals);
+        div.querySelector(".kalem-birim-fiyat")?.addEventListener("input", updateLiveTotals);
+
         const agacSelect = div.querySelector(".kalem-agac");
         if (agacSelect) {
             if (!varsayilan) {
@@ -251,6 +281,7 @@
                 window.stokBilgisiGuncelle(agacSelect);
             }
         }
+        updateLiveTotals();
     };
 
     window.kalemSil = function (no) {
@@ -260,6 +291,7 @@
             const uyari = document.getElementById("kalemUyari");
             if (uyari) uyari.style.display = "block";
         }
+        updateLiveTotals();
     };
 
     function modalGoster(basarili, mesaj) {
@@ -301,13 +333,70 @@
         if (plaka) plaka.value = "";
         if (fisNo) fisNo.value = "";
         if (notes) notes.value = "";
-        if (warnEl) { warnEl.classList.add("d-none"); warnEl.textContent = ""; }
+        if (warnEl) {
+            warnEl.classList.add("d-none");
+            warnEl.textContent = "";
+        }
         document.getElementById("kalemlerContainer").innerHTML = "";
         const uyari = document.getElementById("kalemUyari");
         if (uyari) uyari.style.display = "block";
         kalemSayaci = 0;
         mevcutStokData = [];
+        updateLiveTotals();
     };
+
+    async function sendFisPayload(payload) {
+        const btn = document.getElementById("btnKaydet");
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${escapeHtml(t("js.saving"))}`;
+
+        try {
+            const res = await fetch(submitUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken,
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const contentType = res.headers.get("content-type") || "";
+            const data = contentType.includes("application/json") ? await res.json() : null;
+
+            if (res.status === 409 && data && data.duplicate_warning) {
+                if (typeof window.globalConfirm === "function") {
+                    window.globalConfirm(
+                        t("js.duplicate_confirm_title"),
+                        data.mesaj,
+                        function () {
+                            sendFisPayload({ ...payload, confirm_duplicate: true });
+                        }
+                    );
+                } else {
+                    modalGoster(false, data.mesaj);
+                }
+                return;
+            }
+
+            if (!res.ok || !data) {
+                modalGoster(false, data?.mesaj || t("js.server_error_http", { status: res.status }));
+                return;
+            }
+
+            if (data.durum === "basarili") {
+                const msg = data.doc_no ? `${data.mesaj} (${data.doc_no})` : data.mesaj;
+                modalGoster(true, msg);
+            } else {
+                modalGoster(false, data.mesaj || t("js.op_failed"));
+            }
+        } catch (err) {
+            modalGoster(false, t("js.connection_error"));
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        }
+    }
 
     window.fisKaydet = async function () {
         const tarih = document.getElementById("tarih").value;
@@ -326,7 +415,9 @@
             sevkEdenCari = cariManual.value.trim();
         } else if (cariSelect.value) {
             cariKodu = cariSelect.value;
-            sevkEdenCari = cariSelect.options[cariSelect.selectedIndex].dataset.adi || cariSelect.options[cariSelect.selectedIndex].text;
+            sevkEdenCari =
+                cariSelect.options[cariSelect.selectedIndex].dataset.adi ||
+                cariSelect.options[cariSelect.selectedIndex].text;
         }
 
         let sevkYeriFabrika = "";
@@ -335,7 +426,9 @@
             sevkYeriFabrika = fabrikaManual.value.trim();
         } else if (fabrikaSelect.value) {
             fabrikaKodu = fabrikaSelect.value;
-            sevkYeriFabrika = fabrikaSelect.options[fabrikaSelect.selectedIndex].dataset.adi || fabrikaSelect.options[fabrikaSelect.selectedIndex].text;
+            sevkYeriFabrika =
+                fabrikaSelect.options[fabrikaSelect.selectedIndex].dataset.adi ||
+                fabrikaSelect.options[fabrikaSelect.selectedIndex].text;
         }
 
         if (!tarih || !sevkEdenCari || !plakaNo || !sevkYeriFabrika || !sevkYeriFisNo) {
@@ -373,61 +466,42 @@
             });
         }
 
-        const btn = document.getElementById("btnKaydet");
-        const originalHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>${escapeHtml(t("js.saving"))}`;
+        const payload = {
+            tarih: tarih,
+            sevk_eden_cari: sevkEdenCari,
+            cari_kodu: cariKodu,
+            sevk_yeri_fabrika: sevkYeriFabrika,
+            fabrika_kodu: fabrikaKodu,
+            sevk_yeri_fis_no: sevkYeriFisNo,
+            plaka_no: plakaNo,
+            notes: notes,
+            kalemler: kalemler,
+        };
 
-        try {
-            const res = await fetch(submitUrl, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": csrfToken,
-                },
-                body: JSON.stringify({
-                    tarih: tarih,
-                    sevk_eden_cari: sevkEdenCari,
-                    cari_kodu: cariKodu,
-                    sevk_yeri_fabrika: sevkYeriFabrika,
-                    fabrika_kodu: fabrikaKodu,
-                    sevk_yeri_fis_no: sevkYeriFisNo,
-                    plaka_no: plakaNo,
-                    notes: notes,
-                    kalemler: kalemler,
-                }),
-            });
-
-            const contentType = res.headers.get("content-type") || "";
-            const data = contentType.includes("application/json") ? await res.json() : null;
-
-            if (!res.ok || !data) {
-                modalGoster(false, data?.mesaj || t("js.server_error_http", { status: res.status }));
+        // Onaylanmis fis duzenlenirken stok hareketi degisiyorsa acik uyari goster
+        if (isEdit && initialStockSummary.approvedCount > 0) {
+            const newSig = buildStockSignatureFromItems(kalemler, cariKodu);
+            if (newSig !== initialStockSignature && typeof window.globalConfirm === "function") {
+                window.globalConfirm(
+                    t("js.edit_stock_reset_title"),
+                    t("js.edit_stock_reset_msg"),
+                    function () {
+                        sendFisPayload(payload);
+                    }
+                );
                 return;
             }
-
-            if (data.durum === "basarili") {
-                const msg = data.doc_no ? `${data.mesaj} (${data.doc_no})` : data.mesaj;
-                modalGoster(true, msg);
-            } else {
-                modalGoster(false, data.mesaj || t("js.op_failed"));
-            }
-        } catch (err) {
-            modalGoster(false, t("js.connection_error"));
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = originalHtml;
         }
+
+        sendFisPayload(payload);
     };
 
     document.addEventListener("DOMContentLoaded", function () {
-        if (isEdit) {
-            if (mevcutDetaylar.length > 0) {
-                mevcutDetaylar.forEach((d) => window.kalemEkle(d));
-            } else {
-                const uyari = document.getElementById("kalemUyari");
-                if (uyari) uyari.style.display = "block";
-            }
+        if (mevcutDetaylar.length > 0) {
+            mevcutDetaylar.forEach((d) => window.kalemEkle(d));
+        } else {
+            const uyari = document.getElementById("kalemUyari");
+            if (uyari) uyari.style.display = "block";
         }
         window.fetchMevcutStok();
 
@@ -443,5 +517,6 @@
         if (fabSel) {
             fabSel.addEventListener("change", checkDuplicateFisNo);
         }
+        updateLiveTotals();
     });
 })();

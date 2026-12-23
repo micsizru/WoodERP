@@ -604,3 +604,258 @@ class StokService:
             .order_by(StokBildirim.processed_at.desc(), StokBildirim.id.desc())
             .paginate(page=max(1, page), per_page=max(1, min(per_page, 100)), error_out=False)
         )
+
+    @staticmethod
+    def bulk_process_notifications(
+        ids: list[int] | None = None,
+        action: str = "approve",
+        approve_all: bool = False,
+        note: str | None = None,
+    ) -> int:
+        """Bekleyen stok bildirimlerini tek islemde toplu onaylar veya reddeder."""
+        if action not in ("approve", "reject"):
+            raise ValidationError(t("validation.invalid_bulk_action"))
+
+        bugun = istanbul_today()
+        q = StokService.pending_notifications_query(bugun)
+        if approve_all:
+            targets = q.all()
+        else:
+            clean_ids = [int(i) for i in (ids or []) if str(i).isdigit()]
+            if not clean_ids:
+                raise ValidationError(t("validation.select_at_least_one"))
+            targets = q.filter(StokBildirim.id.in_(clean_ids)).all()
+
+        if not targets:
+            return 0
+
+        now = get_istanbul_naive()
+        actor = get_current_actor()
+        clean_note = (note or "").strip()[:255] or None
+        processed = 0
+
+        # Mevcut stok satirlarini topluca yukleyip tek tek sorgu yapmayalim
+        cari_set = {b.cari_kodu for b in targets}
+        mevcut_map = {
+            (s.cari_kodu, s.kalem, s.birim): s
+            for s in MevcutStok.query.filter(MevcutStok.cari_kodu.in_(cari_set)).all()
+        }
+        prod_map = {p.name: p.id for p in Product.query.all()}
+
+        for b in targets:
+            if b.durum != "bekliyor":
+                continue
+            if action == "reject":
+                b.durum = "reddedildi"
+                b.note = clean_note
+                b.processed_at = now
+                b.processed_by = actor
+                processed += 1
+                continue
+
+            istenen = round_qty(b.islem_miktari)
+            ref_doc = None
+            ref_type = "bildirim"
+            ref_id = b.id
+            if b.fis_id:
+                fis = db.session.get(Fis, b.fis_id)
+                ref_doc = fis.doc_no if fis else f"FIS-{b.fis_id}"
+                ref_type = "fis"
+                ref_id = b.fis_id
+            elif b.gelecek_stok_id:
+                ref_doc = f"GLC-{b.gelecek_stok_id}"
+                ref_type = "gelecek_stok"
+                ref_id = b.gelecek_stok_id
+
+            key = (b.cari_kodu, b.kalem, b.birim)
+            mevcut = mevcut_map.get(key)
+            before = round_qty(mevcut.miktar) if mevcut else Decimal("0.0000")
+
+            if b.tip == "dusum":
+                gercek = min(before, istenen)
+                after = round_qty(max(Decimal("0"), before - gercek))
+                if mevcut:
+                    mevcut.miktar = after
+                else:
+                    mevcut = MevcutStok(
+                        cari_kodu=b.cari_kodu,
+                        product_id=b.product_id or prod_map.get(b.kalem),
+                        kalem=b.kalem,
+                        miktar=Decimal("0.0000"),
+                        birim=b.birim,
+                    )
+                    db.session.add(mevcut)
+                    mevcut_map[key] = mevcut
+                b.uygulanan_miktar = gercek
+                auto_note = clean_note
+                if gercek < istenen:
+                    clamp_msg = f"0'da sabitlendi (istenen: {istenen}, uygulanan: {gercek})"
+                    auto_note = f"{clean_note} | {clamp_msg}" if clean_note else clamp_msg
+                b.note = auto_note
+                StokService.record_ledger(
+                    movement_type="dispatch_out",
+                    cari_kodu=b.cari_kodu,
+                    product_id=b.product_id or prod_map.get(b.kalem),
+                    kalem=b.kalem,
+                    birim=b.birim,
+                    qty_before=before,
+                    qty_change=-gercek,
+                    qty_after=after,
+                    reference_type=ref_type,
+                    reference_id=ref_id,
+                    reference_doc_no=ref_doc,
+                    note=auto_note,
+                    entry_date=now,
+                )
+            else:
+                after = round_qty(before + istenen)
+                if mevcut:
+                    mevcut.miktar = after
+                else:
+                    mevcut = MevcutStok(
+                        cari_kodu=b.cari_kodu,
+                        product_id=b.product_id or prod_map.get(b.kalem),
+                        kalem=b.kalem,
+                        miktar=after,
+                        birim=b.birim,
+                    )
+                    db.session.add(mevcut)
+                    mevcut_map[key] = mevcut
+                b.uygulanan_miktar = istenen
+                b.note = clean_note
+                StokService.record_ledger(
+                    movement_type="delivery_in",
+                    cari_kodu=b.cari_kodu,
+                    product_id=b.product_id or prod_map.get(b.kalem),
+                    kalem=b.kalem,
+                    birim=b.birim,
+                    qty_before=before,
+                    qty_change=istenen,
+                    qty_after=after,
+                    reference_type=ref_type,
+                    reference_id=ref_id,
+                    reference_doc_no=ref_doc,
+                    note=clean_note,
+                    entry_date=now,
+                )
+
+            b.durum = "onaylandi"
+            b.processed_at = now
+            b.processed_by = actor
+            if b.gelecek_stok_id:
+                g_stok = db.session.get(GelecekStok, b.gelecek_stok_id)
+                if g_stok:
+                    g_stok.durum = "teslim_alindi"
+            processed += 1
+
+        if processed > 0:
+            AuditService.log(
+                module="stock",
+                action="bulk_approve" if action == "approve" else "bulk_reject",
+                entity_type="StokBildirim",
+                entity_id="BULK",
+                summary=(
+                    f"{processed} adet bekleyen stok işlemi toplu onaylandı"
+                    if action == "approve"
+                    else f"{processed} adet bekleyen stok işlemi toplu reddedildi"
+                ),
+                changes={"count": processed, "note": clean_note},
+            )
+            db.session.commit()
+        return processed
+
+    @staticmethod
+    def bulk_import_stock(rows: list) -> dict:
+        """Excel'den gelen acilis/mevcut stok satirlarini dogrulayarak yukler."""
+        if not isinstance(rows, list) or not rows:
+            raise ValidationError(t("validation.import_empty"))
+
+        cariler = Partner.query.filter_by(partner_type="cari").all()
+        by_code = {p.firma_kodu.upper(): p for p in cariler}
+        by_name = {p.firma_adi.strip().lower(): p for p in cariler}
+        prod_map = {p.name.strip().lower(): p for p in Product.query.all()}
+
+        created = 0
+        updated = 0
+        errors: list[dict] = []
+
+        for idx, row in enumerate(rows, start=1):
+            if not isinstance(row, dict):
+                errors.append({"row": idx, "reason": t("validation.invalid_json_body")})
+                continue
+
+            cari_ref = str(row.get("cari") or row.get("cari_kodu") or "").strip()
+            partner = by_code.get(cari_ref.upper()) or by_name.get(cari_ref.lower())
+            if not partner:
+                errors.append({"row": idx, "reason": t("validation.cari_not_found") + f" ({cari_ref or '-'})"})
+                continue
+
+            kalem_raw = str(row.get("kalem") or "").strip()
+            if not kalem_raw:
+                errors.append({"row": idx, "reason": t("validation.required", field=t("validation.field_wood_type"))})
+                continue
+            prod = prod_map.get(kalem_raw.lower())
+            kalem = prod.name if prod else kalem_raw
+
+            birim = str(row.get("birim") or (prod.default_unit if prod else "Ton")).strip() or "Ton"
+            try:
+                miktar = _parse_positive_decimal(row.get("miktar"), t("validation.field_quantity"))
+                min_stok = _parse_optional_nonneg_decimal(row.get("min_stok"), t("sistem.min_stock"))
+            except ValidationError as exc:
+                errors.append({"row": idx, "reason": str(exc)})
+                continue
+
+            note = str(row.get("note") or "Excel toplu stok girişi").strip()[:255]
+            mevcut = MevcutStok.query.filter_by(
+                cari_kodu=partner.firma_kodu, kalem=kalem, birim=birim
+            ).first()
+            before = round_qty(mevcut.miktar) if mevcut else Decimal("0.0000")
+            after = round_qty(before + miktar)
+
+            if mevcut:
+                mevcut.miktar = after
+                if min_stok is not None:
+                    mevcut.min_stok = min_stok
+                if not mevcut.product_id and prod:
+                    mevcut.product_id = prod.id
+                updated += 1
+            else:
+                mevcut = MevcutStok(
+                    cari_kodu=partner.firma_kodu,
+                    product_id=prod.id if prod else None,
+                    kalem=kalem,
+                    miktar=after,
+                    birim=birim,
+                    min_stok=min_stok,
+                )
+                db.session.add(mevcut)
+                db.session.flush()
+                created += 1
+
+            StokService.record_ledger(
+                movement_type="manual_in",
+                cari_kodu=partner.firma_kodu,
+                product_id=prod.id if prod else None,
+                kalem=kalem,
+                birim=birim,
+                qty_before=before,
+                qty_change=miktar,
+                qty_after=after,
+                reference_type="mevcut_stok",
+                reference_id=mevcut.id,
+                reference_doc_no=f"STK-{mevcut.id}",
+                note=note,
+            )
+
+        if created or updated:
+            AuditService.log(
+                module="stock",
+                action="import",
+                entity_type="MevcutStok",
+                entity_id="STK-IMPORT",
+                summary=f"Excel'den stok aktarıldı ({created} yeni, {updated} güncellendi)",
+                changes={"created": created, "updated": updated},
+            )
+            db.session.commit()
+
+        return {"created": created, "updated": updated, "errors": errors}

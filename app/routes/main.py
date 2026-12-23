@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, url_fo
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from app.extensions import db
-from app.i18n import set_current_lang, t_domain
+from app.i18n import set_current_lang, t, t_domain
 from app.models import Fis, Partner, Product
 from app.services.analytics_service import AnalyticsService
 from app.services.notification_service import NotificationService
@@ -27,8 +27,7 @@ def inject_bekleyen_bildirim():
             genel_bildirimler=[],
         )
     try:
-        sayi = StokService.pending_notifications_query(istanbul_today()).count()
-        genel_okunmamis, genel_liste = NotificationService.get_header_payload(limit=8)
+        sayi, genel_okunmamis, genel_liste = NotificationService.get_header_bundle(limit=8)
     except SQLAlchemyError:
         db.session.rollback()
         logging.error("Context processor veritabani hatasi (bildirimler):", exc_info=True)
@@ -116,7 +115,7 @@ def quick_search():
             {
                 "group": "partner",
                 "title": f"{p.firma_adi} ({p.firma_kodu})",
-                "subtitle": "Fabrika / Sevk Yeri" if is_fabrika else "Cari / Kooperatif",
+                "subtitle": t("nav.qs_fabrika_sub") if is_fabrika else t("nav.qs_cari_sub"),
                 "url": url_for("kartlar.kart_detay", firma_kodu=p.firma_kodu),
                 "icon": "bi-building-fill" if is_fabrika else "bi-person-badge-fill",
                 "bg": "#ede7f6" if is_fabrika else "#e3f2fd",

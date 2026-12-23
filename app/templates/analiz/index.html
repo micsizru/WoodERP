@@ -110,7 +110,7 @@
         {% endfor %}
     </div>
     <div class="table-responsive">
-        <table class="table table-ma table-compact table-hover align-middle mb-0 small">
+        <table class="table table-ma table-compact table-hover table-mobile-cards align-middle mb-0 small">
             <thead>
                 <tr>
                     <th>{{ t('analiz.col_rank') }}</th>
@@ -125,13 +125,13 @@
             <tbody>
                 {% for row in abc.rows %}
                 <tr>
-                    <td><strong>{{ row.rank }}</strong></td>
-                    <td>{{ row.label }}{% if row.code and row.code != row.label %} <small class="text-muted">({{ row.code }})</small>{% endif %}</td>
-                    <td class="text-center">{{ row.shipments }}</td>
-                    <td class="text-end fw-bold">{{ "{:,.2f}".format(row.volume) }} ₺</td>
-                    <td class="text-end">{{ row.share_pct }}%</td>
-                    <td class="text-end">{{ row.cumulative_pct }}%</td>
-                    <td class="text-center"><span class="erp-abc-badge erp-abc-{{ row.abc_class }}">{{ row.abc_class }}</span></td>
+                    <td data-label="{{ t('analiz.col_rank') }}"><strong>{{ row.rank }}</strong></td>
+                    <td data-label="{{ t('analiz.col_item') }}">{{ row.label }}{% if row.code and row.code != row.label %} <small class="text-muted">({{ row.code }})</small>{% endif %}</td>
+                    <td data-label="{{ t('analiz.col_shipments') }}" class="text-center">{{ row.shipments }}</td>
+                    <td data-label="{{ t('analiz.col_volume') }}" class="text-end fw-bold">{{ "{:,.2f}".format(row.volume) }} ₺</td>
+                    <td data-label="{{ t('analiz.col_share') }}" class="text-end">{{ row.share_pct }}%</td>
+                    <td data-label="{{ t('analiz.col_cumulative') }}" class="text-end">{{ row.cumulative_pct }}%</td>
+                    <td data-label="{{ t('analiz.col_class') }}" class="text-center"><span class="erp-abc-badge erp-abc-{{ row.abc_class }}">{{ row.abc_class }}</span></td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -161,7 +161,7 @@
     </div>
     {% if inventory_health %}
     <div class="table-responsive">
-        <table class="table table-ma table-compact table-hover align-middle mb-0 small">
+        <table class="table table-ma table-compact table-hover table-mobile-cards align-middle mb-0 small">
             <thead>
                 <tr>
                     <th>{{ t('stok.col_cari') }}</th>
@@ -177,22 +177,30 @@
             <tbody>
                 {% for item in inventory_health %}
                 <tr>
-                    <td>
+                    <td data-label="{{ t('stok.col_cari') }}">
                         <a href="{{ url_for('kartlar.kart_detay', firma_kodu=item.cari_kodu) }}" class="text-decoration-none text-dark fw-medium">{{ item.cari_adi }}</a>
                     </td>
-                    <td>{{ item.kalem_label }}</td>
-                    <td class="text-end fw-bold">{{ "{:,.2f}".format(item.miktar) }} {{ item.birim_label }}</td>
-                    <td class="text-end text-muted">{{ "{:,.2f}".format(item.min_stok) }} {{ item.birim_label }}</td>
-                    <td class="text-end">{{ "{:,.2f}".format(item.daily_rate) }} / {{ t('stok.days_suffix') }}</td>
-                    <td class="text-end fw-semibold">
+                    <td data-label="{{ t('stok.col_wood') }}">{{ item.kalem_label }}</td>
+                    <td data-label="{{ t('analiz.col_current_stock') }}" class="text-end fw-bold">{{ "{:,.2f}".format(item.miktar) }} {{ item.birim_label }}</td>
+                    <td data-label="{{ t('analiz.col_min_level') }}" class="text-end text-muted">
+                        {% if item.min_stok > 0 %}
+                            {{ "{:,.2f}".format(item.min_stok) }} {{ item.birim_label }}
+                        {% elif item.min_stock_unit_mismatch %}
+                            <span class="badge bg-light text-secondary border" title="{{ t('stok.min_unit_mismatch_hint', unit=t_domain('unit', item.default_unit)) }}">{{ t('stok.min_not_set_for_unit') }}</span>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td data-label="{{ t('analiz.col_daily_rate') }}" class="text-end">{{ "{:,.2f}".format(item.daily_rate) }} / {{ t('stok.days_suffix') }}</td>
+                    <td data-label="{{ t('analiz.col_dos') }}" class="text-end fw-semibold">
                         {% if item.days_of_supply is not none %}
                         {{ item.days_of_supply }} {{ t('stok.days_suffix') }}
                         {% else %}
                         <span class="text-muted">{{ t('analiz.infinite_days') }}</span>
                         {% endif %}
                     </td>
-                    <td class="text-end text-primary">{% if item.incoming > 0 %}+{{ "{:,.2f}".format(item.incoming) }} {{ item.birim_label }}{% else %}-{% endif %}</td>
-                    <td class="text-center">
+                    <td data-label="{{ t('analiz.col_incoming') }}" class="text-end text-primary">{% if item.incoming > 0 %}+{{ "{:,.2f}".format(item.incoming) }} {{ item.birim_label }}{% else %}-{% endif %}</td>
+                    <td data-label="{{ t('analiz.col_status') }}" class="text-center">
                         {% if item.status == 'critical' %}
                         <span class="badge bg-danger">{{ t('analiz.status_critical') }}</span>
                         {% elif item.status == 'warning' %}
@@ -253,7 +261,7 @@ document.getElementById("btnAbcExcel")?.addEventListener("click", async function
         document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
     } catch (_) {
-        alert(window.t('js.excel_create_error'));
+        window.showToast("danger", window.t('js.excel_create_error'));
     } finally {
         btn.disabled = false;
         btn.innerHTML = orig;

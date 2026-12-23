@@ -17,3 +17,5 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB (yedek geri yukleme siniri)
     BACKUP_DIR = os.environ.get("BACKUP_DIR", os.path.join(basedir, "backups"))
     ITEMS_PER_PAGE = int(os.environ.get("ITEMS_PER_PAGE", 20))
+    # PythonAnywhere tek worker yuku azaltmak icin statik dosyalari tarayicida 7 gun onbellekle
+    SEND_FILE_MAX_AGE_DEFAULT = int(os.environ.get("SEND_FILE_MAX_AGE_DEFAULT", 604800))

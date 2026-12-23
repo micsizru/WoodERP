@@ -2,7 +2,7 @@ import logging
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
-from app.exceptions import EntityNotFoundError, ValidationError
+from app.exceptions import DuplicateReceiptError, EntityNotFoundError, ValidationError
 from app.extensions import db
 from app.i18n import t, t_domain
 from app.models import Fis, Partner
@@ -25,6 +25,38 @@ def yeni_fis_formu():
     birimler = MasterDataService.get_active_options("birim")
     urun_varsayilanlari = MasterDataService.get_product_defaults_map()
 
+    kopya_id = request.args.get("kopya", type=int)
+    kopya_fis = None
+    kopya_detaylar = []
+    if kopya_id:
+        src = (
+            db.session.query(Fis)
+            .options(joinedload(Fis.detaylar))
+            .filter(Fis.id == kopya_id)
+            .first()
+        )
+        if src:
+            kopya_fis = {
+                "doc_no": src.doc_no,
+                "cari_kodu": src.cari_kodu,
+                "sevk_eden_cari": src.guncel_sevk_eden_cari,
+                "fabrika_kodu": src.fabrika_kodu,
+                "sevk_yeri_fabrika": src.guncel_sevk_yeri_fabrika,
+                "plaka_no": src.plaka_no,
+                "notes": src.notes or "",
+            }
+            kopya_detaylar = [
+                {
+                    "agac_cinsi": d.agac_cinsi,
+                    "cap": d.cap,
+                    "miktar": float(d.miktar),
+                    "birim": d.birim,
+                    "birim_fiyat": float(d.birim_fiyat),
+                    "stok_disi": d.stok_disi,
+                }
+                for d in src.detaylar
+            ]
+
     return render_template(
         "fis/create.html",
         bugun=bugun,
@@ -34,6 +66,8 @@ def yeni_fis_formu():
         urun_varsayilanlari=urun_varsayilanlari,
         cariler=cariler,
         fabrikalar=fabrikalar,
+        kopya_fis=kopya_fis,
+        kopya_detaylar=kopya_detaylar,
     )
 
 
@@ -53,6 +87,16 @@ def yeni_fis_kaydet():
                 "doc_no": fis.doc_no if fis else None,
             }
         )
+    except DuplicateReceiptError as e:
+        db.session.rollback()
+        return jsonify(
+            {
+                "durum": "onay_gerekli",
+                "duplicate_warning": True,
+                "mesaj": str(e),
+                "existing": e.existing,
+            }
+        ), 409
     except ValidationError as e:
         db.session.rollback()
         logging.warning("Kullanici/Veri hatasi (Yeni Fis): %s", e)
@@ -199,6 +243,70 @@ def fis_sil(fis_id):
     return redirect(url_for("fis.fisleri_goruntule"))
 
 
+@fis_bp.route("/fis_toplu_islem", methods=["POST"])
+def fis_toplu_islem():
+    action = (request.form.get("action") or "").strip()
+    ids = request.form.getlist("fis_ids")
+    arsiv_modu = request.form.get("arsiv", "0") == "1"
+    try:
+        if action not in ("archive", "restore"):
+            raise ValidationError(t("validation.invalid_bulk_action"))
+        count = FisService.bulk_archive_or_restore(ids, archive=(action == "archive"))
+        if count > 0:
+            key = "flash.fis_bulk_archived" if action == "archive" else "flash.fis_bulk_restored"
+            flash(t(key, count=count), "success")
+        else:
+            flash(t("flash.no_records_changed"), "info")
+    except ValidationError as e:
+        flash(str(e), "danger")
+    except SQLAlchemyError:
+        db.session.rollback()
+        logging.error("Toplu fis islem hatasi:", exc_info=True)
+        flash(t("flash.fis_archive_db_error"), "danger")
+    return redirect(url_for("fis.fisleri_goruntule", arsiv=1 if arsiv_modu else 0))
+
+
+@fis_bp.route("/api/fisler_secili_excel", methods=["POST"])
+def fisler_secili_excel():
+    body = request.get_json(silent=True) or {}
+    ids = [int(i) for i in (body.get("ids") or []) if str(i).isdigit()]
+    if not ids:
+        return jsonify({"durum": "hata", "mesaj": t("validation.select_at_least_one")}), 400
+
+    fisler = (
+        db.session.query(Fis)
+        .options(joinedload(Fis.cari), joinedload(Fis.fabrika), joinedload(Fis.detaylar))
+        .filter(Fis.id.in_(ids))
+        .order_by(Fis.tarih.desc(), Fis.id.desc())
+        .all()
+    )
+    rows = []
+    for fis in fisler:
+        for d in fis.detaylar:
+            rows.append(
+                {
+                    "Fiş No": sanitize_excel_cell(fis.doc_no),
+                    "Tarih": fis.tarih.strftime("%d.%m.%Y"),
+                    "Sevk Eden Cari": sanitize_excel_cell(fis.guncel_sevk_eden_cari),
+                    "Fabrika": sanitize_excel_cell(fis.guncel_sevk_yeri_fabrika),
+                    "Sevkiyat Fiş No": sanitize_excel_cell(fis.sevk_yeri_fis_no),
+                    "Plaka No": sanitize_excel_cell(fis.plaka_no),
+                    "Ağaç Cinsi": sanitize_excel_cell(t_domain("wood", d.agac_cinsi)),
+                    "Çap": sanitize_excel_cell(t_domain("diameter", d.cap)),
+                    "Miktar": float(d.miktar),
+                    "Birim": sanitize_excel_cell(t_domain("unit", d.birim)),
+                    "Birim Fiyat": float(d.birim_fiyat),
+                    "Toplam Tutar": float(d.toplam_tutar),
+                }
+            )
+    return jsonify(
+        {
+            "filename": f"WoodERP_Secili_Fisler_{len(fisler)}.xlsx",
+            "data": rows,
+        }
+    )
+
+
 @fis_bp.route("/fis_duzenle/<int:fis_id>", methods=["GET", "POST"])
 def fis_duzenle(fis_id):
     if request.method == "POST":
@@ -208,6 +316,16 @@ def fis_duzenle(fis_id):
                 raise ValidationError(t("api.invalid_json"))
             FisService.update_fis(fis_id, veri)
             return jsonify({"durum": "basarili", "mesaj": t("api.fis_updated")})
+        except DuplicateReceiptError as e:
+            db.session.rollback()
+            return jsonify(
+                {
+                    "durum": "onay_gerekli",
+                    "duplicate_warning": True,
+                    "mesaj": str(e),
+                    "existing": e.existing,
+                }
+            ), 409
         except EntityNotFoundError as e:
             db.session.rollback()
             return jsonify({"durum": "hata", "mesaj": str(e)}), 404
@@ -224,7 +342,7 @@ def fis_duzenle(fis_id):
             logging.critical("Bilinmeyen kritik hata (Fis Duzenle %s):", fis_id, exc_info=True)
             return jsonify({"durum": "hata", "mesaj": t("api.internal_error")}), 500
 
-    fis = _get_fis_or_404(fis_id)
+    fis = _get_fis_or_404(fis_id, include_bildirimler=True)
 
     cariler = (
         Partner.query.filter(
@@ -256,10 +374,19 @@ def fis_duzenle(fis_id):
         for d in fis.detaylar
     ]
 
+    approved_count = sum(1 for b in fis.bildirimler if b.durum == "onaylandi")
+    pending_count = sum(1 for b in fis.bildirimler if b.durum == "bekliyor")
+    initial_stock_summary = {
+        "approvedCount": approved_count,
+        "pendingCount": pending_count,
+        "cariKodu": fis.cari_kodu or "",
+    }
+
     return render_template(
         "fis/edit.html",
         fis=fis,
         detaylar_list=detaylar_list,
+        initial_stock_summary=initial_stock_summary,
         agac_cinsleri=MasterDataService.get_active_product_names(),
         capler=MasterDataService.get_active_options("cap"),
         birimler=MasterDataService.get_active_options("birim"),

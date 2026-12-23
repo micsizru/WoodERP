@@ -1125,6 +1125,7 @@ body {
 
 :root {
     --erp-sidebar-w: 248px;
+    --erp-sidebar-w-collapsed: 72px;
     --erp-topbar-h: 60px;
     --erp-surface: #ffffff;
     --erp-bg: #f3f5f3;
@@ -1155,23 +1156,117 @@ body.erp-body {
     position: sticky;
     top: 0;
     height: 100vh;
-    overflow-y: auto;
+    overflow: hidden;
+    overscroll-behavior: contain;
     z-index: 1040;
     border-right: 1px solid rgba(255, 255, 255, 0.07);
+    transition: width 0.22s ease, flex-basis 0.22s ease;
+}
+
+.erp-sidebar-header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    padding: 0.7rem 0.75rem 0.7rem 1rem;
+    min-height: var(--erp-topbar-h);
+    background: #133118;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.erp-sidebar-collapse-btn {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.erp-sidebar-collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(165, 214, 167, 0.35);
+    color: #ffffff;
+}
+
+.erp-topbar-menu-btn {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid #d5e5d6;
+    background: #f3f9f3;
+    color: var(--ma-primary);
+    font-size: 1.1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.erp-topbar-menu-btn:hover {
+    background: #e3f2e4;
+    border-color: #a5d6a7;
+    color: var(--ma-primary-dark);
+}
+
+.erp-sidebar-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+}
+
+.erp-sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+}
+
+.erp-sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.erp-sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(165, 214, 167, 0.25);
+    border-radius: 999px;
+}
+
+.erp-sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(165, 214, 167, 0.45);
+}
+
+.erp-sidebar-nav::-webkit-scrollbar-button {
+    display: none;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    .erp-sidebar-nav {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(165, 214, 167, 0.28) transparent;
+    }
 }
 
 .erp-brand {
     display: flex;
     align-items: center;
     gap: 0.7rem;
-    padding: 1rem 1.15rem;
-    min-height: var(--erp-topbar-h);
+    flex: 1 1 auto;
+    min-width: 0;
     color: #ffffff;
     text-decoration: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .erp-brand-icon {
+    flex: 0 0 36px;
     width: 36px;
     height: 36px;
     border-radius: 10px;
@@ -1187,6 +1282,54 @@ body.erp-body {
     display: flex;
     flex-direction: column;
     line-height: 1.1;
+    min-width: 0;
+}
+
+@media (min-width: 992px) {
+    body.erp-sidebar-collapsed .erp-sidebar {
+        width: var(--erp-sidebar-w-collapsed);
+        flex-basis: var(--erp-sidebar-w-collapsed);
+    }
+
+    body.erp-sidebar-collapsed .erp-sidebar-header {
+        justify-content: center;
+        padding: 0.7rem 0.5rem;
+    }
+
+    body.erp-sidebar-collapsed .erp-brand {
+        display: none;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-group {
+        padding: 0.45rem 0.5rem 0.2rem;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-label {
+        display: none;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-link {
+        position: relative;
+        justify-content: center;
+        padding: 0.62rem 0;
+        gap: 0;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-link > span:not(.badge) {
+        display: none;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-link .badge {
+        position: absolute;
+        top: 4px;
+        right: 6px;
+        font-size: 0.6rem;
+        padding: 0.2em 0.42em;
+    }
+
+    body.erp-sidebar-collapsed .erp-nav-link:hover {
+        transform: none;
+    }
 }
 
 .erp-brand-text strong {
@@ -2153,21 +2296,6 @@ body.erp-body {
 }
 
 /* ─── Live Total Summary Bar (Fiş Oluştur / Düzenle) ─── */
-.erp-sidebar {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-}
-.erp-sidebar::-webkit-scrollbar {
-    width: 6px;
-}
-.erp-sidebar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.18);
-    border-radius: 3px;
-}
-.erp-sidebar::-webkit-scrollbar-track {
-    background: transparent;
-}
-
 .fis-live-total-bar {
     background: linear-gradient(135deg, #f3f9f3 0%, #e8f5e9 100%);
     border: 1.5px solid #c8e6c9;

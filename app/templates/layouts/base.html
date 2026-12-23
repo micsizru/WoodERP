@@ -10,28 +10,43 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='favicon.jpg') }}">
-    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='style.css', v='20261223c') }}" rel="stylesheet">
 </head>
 
 <body class="erp-body">
+    <script>
+        try {
+            if (window.innerWidth >= 992 && localStorage.getItem("wooderp_sidebar_collapsed") === "1") {
+                document.body.classList.add("erp-sidebar-collapsed");
+            }
+        } catch (_) {}
+    </script>
     <a href="#main-content" class="skip-link">{{ t('nav.skip_link') }}</a>
     <div class="erp-sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
     <div class="erp-shell">
         <!-- ─── ERP Left Sidebar ─── -->
         <aside class="erp-sidebar" id="erpSidebar" aria-label="{{ t('nav.main_menu_label') }}">
-            <a class="erp-brand" href="{{ url_for('main.index') }}">
-                <span class="erp-brand-icon"><i class="bi bi-tree-fill" aria-hidden="true"></i></span>
-                <span class="erp-brand-text">
-                    <strong>WoodERP</strong>
-                    <small>Sevkiyat &amp; Stok</small>
-                </span>
-            </a>
+            <div class="erp-sidebar-header">
+                <a class="erp-brand" href="{{ url_for('main.index') }}" title="WoodERP">
+                    <span class="erp-brand-icon"><i class="bi bi-tree-fill" aria-hidden="true"></i></span>
+                    <span class="erp-brand-text">
+                        <strong>WoodERP</strong>
+                        <small>Sevkiyat &amp; Stok</small>
+                    </span>
+                </a>
+                <button type="button" class="erp-sidebar-collapse-btn" id="sidebarCollapseBtn"
+                        aria-controls="erpSidebar" aria-expanded="true"
+                        aria-label="{{ t('nav.toggle_menu_label') }}"
+                        title="{{ t('nav.toggle_menu_label') }}">
+                    <i class="bi bi-arrow-left-square" aria-hidden="true"></i>
+                </button>
+            </div>
 
-            <nav class="flex-grow-1 pb-3">
+            <nav class="erp-sidebar-nav flex-grow-1 pb-3">
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_general') }}</div>
-                    <a class="erp-nav-link" data-ep="main.index" href="{{ url_for('main.index') }}">
+                    <a class="erp-nav-link" data-ep="main.index" href="{{ url_for('main.index') }}" title="{{ t('nav.home') }}">
                         <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.home') }}</span>
                     </a>
@@ -39,11 +54,11 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_operations') }}</div>
-                    <a class="erp-nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}">
+                    <a class="erp-nav-link" data-ep="fis.yeni_fis_formu" href="{{ url_for('fis.yeni_fis_formu') }}" title="{{ t('nav.new_fis') }}">
                         <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.new_fis') }}</span>
                     </a>
-                    <a class="erp-nav-link" data-ep="fis.fisleri_goruntule,fis.fis_detay,fis.fis_duzenle" href="{{ url_for('fis.fisleri_goruntule') }}">
+                    <a class="erp-nav-link" data-ep="fis.fisleri_goruntule,fis.fis_detay,fis.fis_duzenle" href="{{ url_for('fis.fisleri_goruntule') }}" title="{{ t('nav.fis_list') }}">
                         <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
                         <span>{{ t('nav.fis_list') }}</span>
                     </a>
@@ -51,7 +66,7 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_inventory') }}</div>
-                    <a class="erp-nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}">
+                    <a class="erp-nav-link" data-ep="stoklar.stoklar" href="{{ url_for('stoklar.stoklar') }}" title="{{ t('nav.stoklar') }}">
                         <i class="bi bi-box-seam-fill" aria-hidden="true"></i>
                         <span class="flex-grow-1">{{ t('nav.stoklar') }}</span>
                         {% if bekleyen_bildirim_sayisi and bekleyen_bildirim_sayisi > 0 %}
@@ -61,7 +76,7 @@
                         </span>
                         {% endif %}
                     </a>
-                    <a class="erp-nav-link" data-ep="stoklar.stok_hareketleri" href="{{ url_for('stoklar.stok_hareketleri') }}">
+                    <a class="erp-nav-link" data-ep="stoklar.stok_hareketleri" href="{{ url_for('stoklar.stok_hareketleri') }}" title="{{ t('nav.ledger') }}">
                         <i class="bi bi-journal-text" aria-hidden="true"></i>
                         <span>{{ t('nav.ledger') }}</span>
                     </a>
@@ -69,7 +84,7 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_partners') }}</div>
-                    <a class="erp-nav-link" data-ep="kartlar.kartlar,kartlar.kart_detay" href="{{ url_for('kartlar.kartlar') }}">
+                    <a class="erp-nav-link" data-ep="kartlar.kartlar,kartlar.kart_detay" href="{{ url_for('kartlar.kartlar') }}" title="{{ t('nav.kartlar') }}">
                         <i class="bi bi-person-badge-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.kartlar') }}</span>
                     </a>
@@ -77,11 +92,11 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_analytics') }}</div>
-                    <a class="erp-nav-link" data-ep="analiz.analiz" href="{{ url_for('analiz.analiz') }}">
+                    <a class="erp-nav-link" data-ep="analiz.analiz" href="{{ url_for('analiz.analiz') }}" title="{{ t('nav.analiz') }}">
                         <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.analiz') }}</span>
                     </a>
-                    <a class="erp-nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}">
+                    <a class="erp-nav-link" data-ep="raporlar.raporlar" href="{{ url_for('raporlar.raporlar') }}" title="{{ t('nav.rapor') }}">
                         <i class="bi bi-file-earmark-excel-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.rapor') }}</span>
                     </a>
@@ -89,15 +104,15 @@
 
                 <div class="erp-nav-group">
                     <div class="erp-nav-label">{{ t('nav.group_system') }}</div>
-                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="audit" href="{{ url_for('sistem.sistem', tab='audit') }}">
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="audit" href="{{ url_for('sistem.sistem', tab='audit') }}" title="{{ t('nav.sistem') }}">
                         <i class="bi bi-clock-history" aria-hidden="true"></i>
                         <span>{{ t('nav.sistem') }}</span>
                     </a>
-                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="anaveri" href="{{ url_for('sistem.sistem', tab='anaveri') }}">
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="anaveri" href="{{ url_for('sistem.sistem', tab='anaveri') }}" title="{{ t('nav.master_data') }}">
                         <i class="bi bi-tags-fill" aria-hidden="true"></i>
                         <span>{{ t('nav.master_data') }}</span>
                     </a>
-                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="yedek" href="{{ url_for('sistem.sistem', tab='yedek') }}">
+                    <a class="erp-nav-link" data-ep="sistem.sistem" data-tab="yedek" href="{{ url_for('sistem.sistem', tab='yedek') }}" title="{{ t('nav.backups') }}">
                         <i class="bi bi-shield-check" aria-hidden="true"></i>
                         <span>{{ t('nav.backups') }}</span>
                     </a>
@@ -109,9 +124,10 @@
         <div class="erp-main">
             <header class="erp-topbar">
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-light btn-sm d-lg-none border" id="sidebarToggleBtn"
-                            aria-controls="erpSidebar" aria-label="{{ t('nav.toggle_menu_label') }}">
-                        <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                    <button type="button" class="erp-topbar-menu-btn d-lg-none" id="sidebarToggleBtn"
+                            aria-controls="erpSidebar" aria-label="{{ t('nav.toggle_menu_label') }}"
+                            title="{{ t('nav.toggle_menu_label') }}">
+                        <i class="bi bi-arrow-right-square" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="erp-quick-search-btn" data-bs-toggle="modal" data-bs-target="#quickSearchModal">
                         <i class="bi bi-search" aria-hidden="true"></i>
@@ -328,17 +344,65 @@
                 el.setAttribute("aria-current", "page");
             });
 
+            const sidebar = document.getElementById("erpSidebar");
+            const sidebarNav = sidebar ? sidebar.querySelector(".erp-sidebar-nav") : null;
             const toggleBtn = document.getElementById("sidebarToggleBtn");
+            const collapseBtn = document.getElementById("sidebarCollapseBtn");
             const backdrop = document.getElementById("sidebarBackdrop");
+            const SIDEBAR_STORAGE_KEY = "wooderp_sidebar_collapsed";
+
+            function syncCollapseBtnState() {
+                if (!collapseBtn) return;
+                const isCollapsed = window.innerWidth >= 992 && document.body.classList.contains("erp-sidebar-collapsed");
+                collapseBtn.setAttribute("aria-expanded", String(!isCollapsed));
+                const icon = collapseBtn.querySelector("i");
+                if (icon) {
+                    icon.className = isCollapsed ? "bi bi-arrow-right-square" : "bi bi-arrow-left-square";
+                }
+            }
+
+            syncCollapseBtnState();
+            window.addEventListener("resize", syncCollapseBtnState);
+
             if (toggleBtn) {
                 toggleBtn.addEventListener("click", function () {
                     document.body.classList.toggle("erp-sidebar-open");
+                });
+            }
+            if (collapseBtn) {
+                collapseBtn.addEventListener("click", function () {
+                    if (window.innerWidth < 992) {
+                        document.body.classList.remove("erp-sidebar-open");
+                        return;
+                    }
+                    const nextCollapsed = document.body.classList.toggle("erp-sidebar-collapsed");
+                    try {
+                        localStorage.setItem(SIDEBAR_STORAGE_KEY, nextCollapsed ? "1" : "0");
+                    } catch (_) {}
+                    syncCollapseBtnState();
                 });
             }
             if (backdrop) {
                 backdrop.addEventListener("click", function () {
                     document.body.classList.remove("erp-sidebar-open");
                 });
+            }
+
+            // Prevent wheel scrolling on the sidebar from chaining to the main page
+            if (sidebar) {
+                sidebar.addEventListener("wheel", function (e) {
+                    if (e.ctrlKey || e.deltaY === 0 || !sidebarNav) return;
+                    if (window.innerWidth < 992 && !document.body.classList.contains("erp-sidebar-open")) return;
+                    if (!sidebarNav.contains(e.target)) {
+                        e.preventDefault();
+                        return;
+                    }
+                    const canScrollUp = sidebarNav.scrollTop > 0;
+                    const canScrollDown = sidebarNav.scrollTop + sidebarNav.clientHeight < sidebarNav.scrollHeight - 1;
+                    if ((e.deltaY < 0 && !canScrollUp) || (e.deltaY > 0 && !canScrollDown)) {
+                        e.preventDefault();
+                    }
+                }, { passive: false });
             }
 
             // Ctrl+K Quick Search Palette

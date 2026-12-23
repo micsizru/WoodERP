@@ -34,7 +34,6 @@ WoodERP; günlük fiş kesiminden stok onay süreçlerine, müşteri/fabrika kar
   Tek tıkla diske veya bilgisayarınıza yedek alın, gerektiğinde eski bir yedeğe doğrulamalı şekilde geri dönün. Sistem düzenli yedek almayı unutmamanız için otomatik hatırlatma da üretir.
 
 - **Günlük Kullanım Kolaylığı**
-  - **`Ctrl + K` Hızlı Arama:** Cari, ürün veya fişe saniyeler içinde ulaşın.
   - **Türkçe & Rusça (TR / RU):** Tüm arayüz, bildirimler ve çıktılar iki dilde çalışır.
   - **Mobil & Yazdırma Uyumu:** Daraltılabilir yan menü, telefona uyumlu tablolar ve temiz yazdırma çıktıları.
   - **Bildirim Merkezi & İşlem Geçmişi:** Kritik uyarıları üst bardan takip edin; yapılan tüm değişiklikleri sade ve okunabilir bir geçmiş tablosunda inceleyin.
